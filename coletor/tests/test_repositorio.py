@@ -1,6 +1,7 @@
 """Testes com banco real (PostgreSQL + PostGIS). Rodar com TEST_DATABASE_URL definido."""
 from pathlib import Path
 
+from coletor.cli import atualizar_busca
 from coletor.coleta import executar
 
 from .test_adaptadores import CAIXA, FONTE_SELETORES, mapa_leiloeiro
@@ -43,6 +44,10 @@ def test_historico_dedup_e_remocao(conn, cliente_para):
     par = _um(conn, """select count(distinct imovel_id) n from lote
                        where (fonte_id, id_externo) in (('caixa','1444400000001'), ('leiloeiro-teste','102'))""")
     assert par["n"] == 1
+    with conn.cursor() as cur:  # as datas do exemplo já passaram, e a busca esconde leilão vencido
+        cur.execute("update lote set data_praca2 = now() + interval '30 days' where data_praca2 is not null")
+    conn.commit()
+    atualizar_busca(conn)
     busca = _um(conn, """select v.n_fontes, v.lance_minimo from vw_busca v join lote l on l.imovel_id = v.imovel_id
                          where l.id_externo = '102'""")
     assert busca["n_fontes"] == 2
@@ -126,3 +131,17 @@ def test_coletor_quebrado_nao_apaga_nada(conn, cliente_para):
     r = executar(FONTE_CAIXA, conn, cliente_para({}))
     assert r.status == "erro"
     assert _um(conn, "select count(*) n from lote where status = 'ativo'")["n"] == 4
+
+
+def test_historico_nao_repete_campos_pesados(conn, cliente_para):
+    from coletor.repositorio import enxugar
+
+    executar(FONTE_CAIXA, conn, cliente_para({CAIXA.format("DF"): "Lista_imoveis_DF.csv", CAIXA.format("GO"): "Lista_imoveis_GO.csv"}))
+    lote_id = _um(conn, "select lote_id from leitura order by id limit 1")["lote_id"]
+    snap = _um(conn, "select snapshot from leitura where lote_id = %s", lote_id)["snapshot"]
+    with conn.cursor() as cur:
+        magro = enxugar(cur, lote_id, snap)
+        assert "descricao" not in magro and "dados" not in magro and magro["id_externo"] == snap["id_externo"]
+        assert enxugar(cur, lote_id, {**snap, "descricao": "outra"})["descricao"] == "outra"
+        assert enxugar(cur, lote_id, {**snap, "fotos": ["x"]})["fotos"] == ["x"]
+
