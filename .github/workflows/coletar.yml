@@ -126,6 +126,9 @@ jobs:
   # Uma UF por job: csv_caixa só usa httpx (dependência base), sem navegador, então cada grupo sobe rápido.
   caixa:
     needs: [migrar, preparar]
+    # A Caixa responde 403 aos servidores do GitHub. Com a variável do repositório CAIXA_FORA_DO_GITHUB=1,
+    # este job é pulado e a Caixa é coletada por scripts/coletar-caixa.ps1 numa máquina no Brasil.
+    if: vars.CAIXA_FORA_DO_GITHUB != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
