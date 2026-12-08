@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { calcular, custoReformaM2, type Entrada, type Grupo, type Item, type Modalidade } from "@/lib/calculadora/calcular";
 import * as P from "@/lib/calculadora/parametros";
-import { pesquisarValorMercado, type AmostraMercado } from "@/lib/calculadora/pesquisaMercado";
+import { pesquisarMercadoAssinante } from "@/lib/calculadora/acaoMercado";
+import type { AmostraMercado } from "@/lib/calculadora/pesquisaMercado";
 import { TIPOS } from "@/lib/formato";
 
 export type Prefill = {
@@ -154,7 +155,7 @@ export default function CalculadoraApp({ prefill, pesquisaMercadoDisponivel }: {
     setBuscandoMercado(true);
     setErroMercado("");
     setAmostrasMercado(null);
-    const r = await pesquisarValorMercado({ uf, cidade, bairro: bairro || undefined, tipo, area: n(area) });
+    const r = await pesquisarMercadoAssinante({ uf, cidade, bairro: bairro || undefined, tipo, area: n(area) });
     setBuscandoMercado(false);
     if (!r.ok) {
       setErroMercado(r.erro);

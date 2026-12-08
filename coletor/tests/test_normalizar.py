@@ -139,3 +139,30 @@ def test_nomes_de_lugar_e_comitentes_sujos():
     assert comitente(".") is None
     assert comitente("Tjms") == "Tribunal de Justiça de Mato Grosso do Sul"
     assert comitente("Tribunal de Justiça de São Paulo Tjsp") == "Tribunal de Justiça de São Paulo"
+
+
+class _Cur:
+    def __init__(self, linhas):
+        self.linhas, self.trocas, self.rowcount = linhas, [], 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, sql, params=None):
+        if sql.startswith("update"):
+            self.trocas.append(params)
+
+    def fetchall(self):
+        return self.linhas
+
+
+def test_padronizar_cidades_escolhe_a_grafia_acentuada():
+    from coletor.cli import padronizar_cidades
+
+    cur = _Cur([{"uf": "SP", "cidade": c, "n": n} for c, n in [("Sao Paulo", 90), ("SÃO PAULO", 5), ("São Paulo", 3)]])
+    banco = type("B", (), {"cursor": lambda self: cur, "commit": lambda self: None})()
+    padronizar_cidades(banco)
+    assert cur.trocas == [("São Paulo", "SP", ["Sao Paulo", "SÃO PAULO"])]

@@ -243,7 +243,7 @@ class BancoFotos(Banco):
         self._ultima = sql
 
     def fetchall(self):
-        return self.estado if "cardinality(fotos)" in self._ultima else []
+        return self.estado if "id_externo, fotos" in self._ultima else []
 
 
 def test_fotos_por_endereco_acha_e_lembra_quem_nao_tem():
@@ -252,8 +252,8 @@ def test_fotos_por_endereco_acha_e_lembra_quem_nao_tem():
     # lote 2 já tem foto guardada (pula); lote 3 foi visto sem foto há pouco (pula e leva a marca adiante)
     marca = {"verificado_em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "achou": False}
     banco = BancoFotos([
-        {"id_externo": IDS_DF[1], "n": 2, "f": None},
-        {"id_externo": IDS_DF[2], "n": 0, "f": marca},
+        {"id_externo": IDS_DF[1], "fotos": ["a.jpg", "b.jpg"], "f": None},
+        {"id_externo": IDS_DF[2], "fotos": [], "f": marca},
     ])
     ad = CaixaCSV(_fonte(detalhe=False), cli, conn=banco)
     lotes = {l.id_externo: l for l in ad.coletar()}
@@ -261,7 +261,7 @@ def test_fotos_por_endereco_acha_e_lembra_quem_nao_tem():
         f"https://venda-imoveis.caixa.gov.br/fotos/F{IDS_DF[0]}21.jpg",
         f"https://venda-imoveis.caixa.gov.br/fotos/F{IDS_DF[0]}22.jpg",
     ]
-    assert lotes[IDS_DF[1]].fotos == [] and lotes[IDS_DF[2]].fotos == []
+    assert lotes[IDS_DF[1]].fotos == ["a.jpg", "b.jpg"] and lotes[IDS_DF[2]].fotos == []
     assert lotes[IDS_DF[2]].dados["caixa_foto"] == marca
     assert any("1 com foto, 0 sem foto" in av for av in ad.avisos)
 

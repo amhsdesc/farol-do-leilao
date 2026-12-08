@@ -1,5 +1,4 @@
-"use server";
-
+// Não é ação de servidor: o site só chega aqui por acaoMercado.ts, que confere assinatura e limite diário.
 /**
  * "Pesquisar valor de mercado": calcula o preço por m² de ANÚNCIOS de venda parecidos na região (nunca dos
  * editais, que é justamente o que queremos comparar). Ordem, da mais barata para a mais cara:
