@@ -155,7 +155,7 @@ export default function Busca({ assinante, opcoes, filtrosIniciais, totais }: Pr
         </div>
         <BuscaLugar onEscolher={(b) => setEnquadrar({ bbox: b, chave: Date.now() })} />
         <p className="heroi-numeros num">
-          {totais.imoveis.toLocaleString("pt-BR")} imóveis de {totais.fontes.toLocaleString("pt-BR")} fontes oficiais
+          {(totalFiltrado === null ? totais.imoveis : totalFiltrado + semLocal).toLocaleString("pt-BR")} imóveis · mais de 900 leiloeiros mapeados
         </p>
       </section>
 

@@ -44,6 +44,23 @@ def snapshot(lote: Lote) -> dict[str, Any]:
 _VISITAS = re.compile(r"N[ºo°]\s*de\s*visitas:\s*\d+", re.IGNORECASE)
 
 
+# campos grandes que quase nunca mudam: no histórico, só entram quando diferem do último valor guardado
+CAMPOS_PESADOS = ("descricao", "fotos", "dados")
+
+
+def enxugar(cur, lote_id: int, snap: dict[str, Any]) -> dict[str, Any]:
+    """Tira do snapshot os campos pesados iguais aos da última leitura que os tem. Chave ausente = não mudou."""
+    cur.execute(
+        """select distinct on (k.key) k.key, k.value
+           from leitura l, jsonb_each(l.snapshot) k
+           where l.lote_id = %s and k.key = any(%s)
+           order by k.key, l.id desc""",
+        (lote_id, list(CAMPOS_PESADOS)),
+    )
+    anteriores = {r["key"]: r["value"] for r in cur.fetchall()}
+    return {k: v for k, v in snap.items() if k not in anteriores or anteriores[k] != v}
+
+
 def hash_lote(lote: Lote) -> str:
     """Hash do conteúdo relevante. `dados` fica de fora (campos voláteis como visualizações), e o contador
     de visitas dentro da descrição também: senão todo lote da fonte vira "alterado" a cada rodada."""
@@ -330,6 +347,8 @@ class Repositorio:
                     self._registrar_eventos_alerta(cur, imovel_id, lote_id, atual, lote)
 
             if evento != "igual":
+                if evento != "novo":
+                    snap = enxugar(cur, lote_id, snap)
                 cur.execute(
                     """insert into leitura (lote_id, execucao_id, evento, hash_conteudo, status, lance_minimo, praca_atual, snapshot)
                        values (%s, %s, %s, %s, %s, %s, %s, %s)""",

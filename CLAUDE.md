@@ -82,7 +82,8 @@ Se vários leiloeiros usam a mesma plataforma, crie o modelo em `fontes/platafor
 - `imovel` — ficha única (deduplicada) com endereço, áreas, ponto geográfico.
 - `imovel_chave` — chaves de deduplicação (matrícula+cartório, endereço normalizado+área, id Caixa).
 - `lote` — cada anúncio de cada fonte (`unique(fonte_id, id_externo)`), estado atual, com `comitente`.
-- `leitura` — snapshot a cada mudança de um lote. Nunca apagar.
+- `leitura` — snapshot a cada mudança de um lote. Nunca apagar. `descricao`, `fotos` e `dados` só aparecem quando
+  mudam: chave ausente = igual à última leitura anterior do mesmo lote que a tem.
 - `execucao_coleta` — log de cada rodada por fonte.
 - `vw_busca` — view que o site usa: um registro por imóvel com o melhor lote ativo.
 
