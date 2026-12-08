@@ -74,7 +74,8 @@ FERRAMENTA = {
 INSTRUCAO = (
     "Você extrai dados de páginas de leiloeiros brasileiros. Preencha só o que está escrito na página; "
     "deixe de fora o que não aparece. Valores em reais como número (1234567.89). "
-    "Ocupação: só 'ocupado' ou 'desocupado' se o texto afirmar; caso contrário 'nao_informado'."
+    "Ocupação: só 'ocupado' ou 'desocupado' se o texto afirmar; caso contrário 'nao_informado'. "
+    "valor_avaliacao é só o valor que a página chama de avaliação; dívida, débito, saldo devedor e valor da causa nunca são avaliação."
 )
 
 

@@ -116,3 +116,26 @@ def test_normalizar_preenche_debitos_e_parcelamento():
     lote = n.normalizar(b)
     assert lote.debitos_por_conta == "arrematante"
     assert lote.aceita_parcelamento is True
+
+
+def test_divida_nao_vira_avaliacao():
+    from decimal import Decimal
+
+    from coletor.normalizar import avaliacao_conferida
+
+    texto = ("Dívida junto à credora fiduciária CEF R$ 187.226,40, não constituindo base de avaliação ou lance inicial. "
+             "Avaliação: R$ 14.067,72 (quatorze mil).")
+    assert avaliacao_conferida(Decimal("187226.40"), texto) == Decimal("14067.72")
+    assert avaliacao_conferida(Decimal("14067.72"), texto) == Decimal("14067.72")
+    assert avaliacao_conferida(Decimal("187226.40"), "Débito: R$ 187.226,40.") is None
+    assert avaliacao_conferida(Decimal("500000.00"), "Casa avaliada. Débitos de IPTU R$ 1.200,00.") == Decimal("500000.00")
+
+
+def test_nomes_de_lugar_e_comitentes_sujos():
+    from coletor.normalizar import comitente, nome_lugar
+
+    assert nome_lugar("RIO DE JANEIRO") == "Rio de Janeiro"
+    assert nome_lugar("Portao Do Rosa") == "Portao do Rosa"
+    assert comitente(".") is None
+    assert comitente("Tjms") == "Tribunal de Justiça de Mato Grosso do Sul"
+    assert comitente("Tribunal de Justiça de São Paulo Tjsp") == "Tribunal de Justiça de São Paulo"
