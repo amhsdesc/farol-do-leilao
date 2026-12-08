@@ -462,6 +462,10 @@ def _comarca(t: str) -> str | None:
 
 def _tribunal(t: str) -> str | None:
     """Mesmo tribunal escrito de jeitos diferentes ("TRIBUNAL DE JUSTICA DO PARANA", "Tribunal de Justiça do Estado de São Paulo")."""
+    sigla = re.fullmatch(r"tj\s*-?\s*([a-z]{2})", t)
+    if sigla and sigla.group(1) in _UF_ESTADO:
+        return _nome_tj(_UF_ESTADO[sigla.group(1)])
+    t = re.sub(r"\s*[-(]?\s*\btj[a-z]{2}\b\)?$", "", t)  # "… de São Paulo TJSP"
     m = _TRIBUNAL.match(t)
     if m and m.group(1).strip() in _ESTADOS:
         return _nome_tj(m.group(1).strip())
@@ -490,7 +494,7 @@ def comitente(valor: Any, *textos_extra: Any) -> str | None:
     (a entidade citada no título, como "CELESC S.A.", é aproveitada)."""
     for texto in (valor, *textos_extra):
         t = simplificar(texto)
-        if not t:
+        if not t or (texto is valor and len(re.findall(r"[a-z]", t)) < 2):  # "." ou "-" não é vendedor
             continue
         for nome, padroes in COMITENTES.items():
             if any(re.search(p, t) for p in padroes):
@@ -556,6 +560,35 @@ def extrair_da_descricao(texto: str | None) -> dict[str, Any]:
     return out
 
 
+# ---------------------------------------------------------------- avaliação x dívida
+
+_VALOR = r"r\$\s*(\d[\d.]*(?:,\d{2})?)"
+_ROTULO_AVALIACAO = re.compile(r"(?:avaliacao(?: atualizada| do imovel| total)?|avaliado em)\s*[:\-]?\s*(?:de |em )?" + _VALOR)
+_ROTULO_DIVIDA = re.compile(r"(?:divida|debito|saldo devedor|valor da causa|valor da execucao)[^.;$]{0,80}?" + _VALOR)
+
+
+def avaliacao_conferida(valor: Decimal | None, *textos: Any) -> Decimal | None:
+    """Corrige a dívida lida como avaliação. Só age quando o próprio texto chama o valor extraído de dívida."""
+    if valor is None:
+        return None
+    t = simplificar(" ".join(str(x) for x in textos if x))
+    dividas = {dinheiro(m) for m in _ROTULO_DIVIDA.findall(t)}
+    avaliacoes = [dinheiro(m) for m in _ROTULO_AVALIACAO.findall(t)]
+    if valor not in dividas or valor in avaliacoes:
+        return valor
+    return avaliacoes[-1] if avaliacoes else None
+
+
+def nome_lugar(texto: Any) -> str | None:
+    """Cidade e bairro: "Rio De Janeiro" → "Rio de Janeiro"; tudo em maiúsculas vira nome próprio."""
+    t = limpar(texto)
+    if not t:
+        return None
+    if t == t.upper() or t == t.lower():
+        t = " ".join(w[:1].upper() + w[1:] for w in t.lower().split(" "))
+    return " ".join(w.lower() if i and w.lower() in _MINUSCULAS else w for i, w in enumerate(t.split(" ")))
+
+
 # ---------------------------------------------------------------- lote
 
 def _comitente_do_lote(informado: Any, textos: tuple, padroes: dict[str, Any]) -> str:
@@ -612,8 +645,8 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         modalidade=modalidade(campo("modalidade"), *textos),
         status=status(campo("status")),
         uf=uf(campo("uf")),
-        cidade=limpar(campo("cidade")),
-        bairro=limpar(campo("bairro")),
+        cidade=nome_lugar(campo("cidade")),
+        bairro=nome_lugar(campo("bairro")),
         endereco=endereco,
         endereco_normalizado=endereco_normalizado(endereco),
         lat=lat,
@@ -625,7 +658,7 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         vagas=inteiro(campo("vagas")) or extra.get("vagas"),
         matricula=limpar(campo("matricula")),
         cartorio=limpar(campo("cartorio")),
-        valor_avaliacao=dinheiro(campo("valor_avaliacao")),
+        valor_avaliacao=avaliacao_conferida(dinheiro(campo("valor_avaliacao")), *textos),
         lance_minimo=lance,
         praca_atual=praca,
         data_praca1=d1,

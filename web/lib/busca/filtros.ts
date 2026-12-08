@@ -87,7 +87,7 @@ function lista(e: Entrada, k: string, validos?: Set<string>): string[] | undefin
 
 /** Lê os filtros da URL, descartando valores inválidos. */
 export function lerFiltros(e: Entrada): Filtros {
-  const f: Filtros = { pagina: Math.floor(numero(e, "pagina", 1, 500) ?? 1) };
+  const f: Filtros = { pagina: Math.floor(numero(e, "pagina", 1, 5000) ?? 1) };
   const b = pegar(e, "bbox")?.split(",").map(Number);
   if (b && b.length === 4 && b.every(Number.isFinite) && b[0] < b[2] && b[1] < b[3]) {
     f.bbox = b as [number, number, number, number];

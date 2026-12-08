@@ -12,7 +12,7 @@ concurrency:
 env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-  CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL }}
+  CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL || 'contato.faroldoleilao@gmail.com' }}
   INTERVALO_MINIMO_SEGUNDOS: "2"
   RESPEITAR_ROBOTS: "1"
 
@@ -126,6 +126,9 @@ jobs:
   # Uma UF por job: csv_caixa só usa httpx (dependência base), sem navegador, então cada grupo sobe rápido.
   caixa:
     needs: [migrar, preparar]
+    # A Caixa responde 403 aos servidores do GitHub. Com a variável do repositório CAIXA_FORA_DO_GITHUB=1,
+    # este job é pulado e a Caixa é coletada por scripts/coletar-caixa.ps1 numa máquina no Brasil.
+    if: vars.CAIXA_FORA_DO_GITHUB != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

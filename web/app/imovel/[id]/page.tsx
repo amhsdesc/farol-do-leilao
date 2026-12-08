@@ -10,6 +10,7 @@ import Mapa from "@/components/Mapa";
 import { acesso } from "@/lib/acesso";
 import { alertaDoImovel } from "@/lib/alertas/consultas";
 import { imovel, motivosTags, parecidos, type Lote } from "@/lib/consultas";
+import { venceu } from "@/lib/vencido";
 import { buscarFotosCaixa, salvarFotosLote } from "@/lib/fotos/caixa";
 import { Suspense } from "react";
 import EnriquecimentoLote, { EnriquecimentoCarregando, EnriquecimentoTravado } from "@/components/ficha/EnriquecimentoLote";
@@ -146,7 +147,9 @@ function condicoes(ocupacao: string, debitos: string, fgts: boolean | null, fin:
 export default async function PaginaImovel({ params }: { params: Promise<{ id: string }> }) {
   const [d, { assinante, usuario }] = await Promise.all([carregar(params), acesso()]);
   if (!d) notFound();
-  const { imovel: im, lotes, historico } = d;
+  const { imovel: im, historico } = d;
+  // lance abaixo de R$ 1.000 é marcador da fonte: mesma regra da busca
+  const lotes = d.lotes.map((l) => (l.lance_minimo != null && Number(l.lance_minimo) < 1000 ? { ...l, lance_minimo: null } : l));
   await completarFotosCaixa(lotes);
   const [vizinhos, motivos, alertaExistente] = await Promise.all([
     parecidos(im.id),
@@ -154,7 +157,7 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
     assinante && usuario ? alertaDoImovel(usuario.id, im.id) : Promise.resolve(null),
   ]);
 
-  const ativos = lotes.filter((l) => l.status === "ativo" || l.status === "suspenso");
+  const ativos = lotes.filter((l) => (l.status === "ativo" || l.status === "suspenso") && !venceu(l));
   const base = ativos.length ? ativos : lotes;
   const melhor = base[0];
   const fotos = [...new Set(lotes.flatMap((l) => l.fotos ?? []))].slice(0, 12);
@@ -218,7 +221,7 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
           <h1>{titulo}</h1>
           <p className="muted">{[im.endereco, im.bairro, im.cidade && `${im.cidade}/${im.uf}`].filter(Boolean).join(" · ")}</p>
           <div className="chips">
-            {encerrado && <span className="chip chip-ruim">Não está mais à venda nas fontes</span>}
+            {encerrado && <span className="chip chip-ruim">{lotes.every(venceu) ? "Leilão já realizado" : "Não está mais à venda nas fontes"}</span>}
             {melhor?.status === "suspenso" && <span className="chip chip-ruim">Suspenso</span>}
             {ativos.length > 1 && <span className="chip chip-fontes">Anunciado em {ativos.length} sites</span>}
           </div>

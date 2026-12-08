@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Simbolo } from "@/components/Logo";
+import { MenuCelular } from "@/components/MenuCelular";
 import { Cadeado } from "@/components/busca/PainelFiltros";
 import { acesso } from "@/lib/acesso";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -29,6 +30,13 @@ export default async function Layout({ children }: { children: React.ReactNode }
               <Link href="/alertas">Meus alertas {trava}</Link>
               {!assinante && <Link href="/assinar">Planos</Link>}
             </nav>
+            <MenuCelular>
+              <Link href="/">Buscar no mapa</Link>
+              <Link href="/calculadora">Calculadora {trava}</Link>
+              <Link href="/alertas">Meus alertas {trava}</Link>
+              {!assinante && <Link href="/assinar">Planos</Link>}
+              <Link href={usuario ? "/conta" : "/entrar"}>{usuario ? "Minha conta" : "Entrar"}</Link>
+            </MenuCelular>
             <div className="topo-acoes">
               {usuario ? (
                 <Link href="/conta" className="topo-conta" aria-label="Minha conta">

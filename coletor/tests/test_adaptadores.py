@@ -171,3 +171,20 @@ def test_teto_global_diario_de_chamadas_llm(conn):
     conn.commit()
     assert ad._reservar_chamada_global() is False  # zero bloqueia tudo
     assert Automatico(fonte, None)._reservar_chamada_global() is True  # sem banco, sem teto global
+
+
+def test_caixa_lista_baixada_a_mao(tmp_path, monkeypatch):
+    import os
+    import time
+
+    from coletor.adaptadores.caixa_csv import CaixaCSV
+
+    arq = tmp_path / "Lista_imoveis_DF.csv"
+    arq.write_bytes(b"conteudo")
+    monkeypatch.setenv("CAIXA_PASTA_CSV", str(tmp_path))
+    adaptador = CaixaCSV.__new__(CaixaCSV)
+    assert adaptador._baixado_a_mao("DF") == b"conteudo"
+    assert adaptador._baixado_a_mao("SP") is None
+    velho = time.time() - 72 * 3600
+    os.utime(arq, (velho, velho))
+    assert adaptador._baixado_a_mao("DF") is None

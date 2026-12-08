@@ -144,7 +144,23 @@ def para_lote(r: dict[str, str]) -> LoteBruto | None:
 class CaixaCSV(Adaptador):
     tipo = "csv_caixa"
 
+    def _baixado_a_mao(self, uf: str) -> bytes | None:
+        """Plano B quando a Caixa recusa o robô: a pessoa baixa a lista no navegador e aponta CAIXA_PASTA_CSV.
+
+        Arquivo com mais de 48 h é ignorado, para lista velha nunca marcar imóvel como removido.
+        """
+        pasta = os.getenv("CAIXA_PASTA_CSV")
+        if not pasta:
+            return None
+        caminho = Path(pasta) / f"Lista_imoveis_{uf}.csv"
+        if not caminho.exists() or time.time() - caminho.stat().st_mtime > 48 * 3600:
+            return None
+        return caminho.read_bytes()
+
     def _baixar(self, uf: str) -> bytes:
+        manual = self._baixado_a_mao(uf)
+        if manual is not None:
+            return manual
         local = self.fonte.get("arquivo_local")
         if local:
             caminho = Path(local.format(uf=uf))
