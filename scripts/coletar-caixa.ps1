@@ -3,7 +3,7 @@ $raiz = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force "$raiz\dados" | Out-Null
 Set-Location "$raiz\coletor"
 $env:CAIXA_DETALHE_MAX = "2000"
-$env:CAIXA_DETALHE_SEGUNDOS = "1200"
+$env:CAIXA_DETALHE_SEGUNDOS = "600"   # 27 UFs em sequencia precisam caber no intervalo de 8 h
 $env:FONTE_MAX_SEGUNDOS = "2100"
 $log = "$raiz\dados\coleta-caixa.log"
 "=== $(Get-Date -Format s) ===" >> $log
