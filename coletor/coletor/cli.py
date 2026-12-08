@@ -5,6 +5,7 @@ import argparse
 import csv
 import logging
 import sys
+import os
 import time
 from urllib.parse import urlparse
 
@@ -50,6 +51,20 @@ def cmd_fontes(_):
     _tabela(linhas, ["fonte", "tipo", "uf", "ativa", "lotes ativos", "última coleta"])
 
 
+def atualizar_busca(conn) -> None:
+    """Refaz a tabela pronta que o site usa na busca. Não bloqueia quem está lendo."""
+    with conn.cursor() as cur:
+        cur.execute("refresh materialized view concurrently busca_pronta")
+    conn.commit()
+
+
+def cmd_atualizar_busca(_):
+    with conectar() as conn:
+        migrar(conn)
+        atualizar_busca(conn)
+    print("Busca atualizada.")
+
+
 def cmd_coletar(a):
     fontes = registro.carregar()
     if a.todas:
@@ -77,6 +92,9 @@ def cmd_coletar(a):
                   f"{c.removidos} removidos, {c.erros} avisos em {r.segundos:.0f}s")
             if r.mensagem:
                 print(f"  {r.mensagem[:500]}")
+        # No GitHub são centenas de coletas por rodada: lá a atualização é um passo só, no fim.
+        if not os.getenv("SEM_ATUALIZAR_BUSCA"):
+            atualizar_busca(conn)
 
 
 def cmd_inspecionar(a):
@@ -358,6 +376,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="comando", required=True)
     sub.add_parser("migrar", help="cria/atualiza as tabelas do banco").set_defaults(f=cmd_migrar)
     sub.add_parser("fontes", help="lista as fontes e o estado de cada uma").set_defaults(f=cmd_fontes)
+    sub.add_parser("atualizar-busca", help="refaz a tabela pronta da busca").set_defaults(f=cmd_atualizar_busca)
     s = sub.add_parser("coletar", help="coleta uma ou mais fontes")
     s.add_argument("ids", nargs="*")
     s.add_argument("--todas", action="store_true")

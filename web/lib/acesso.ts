@@ -35,6 +35,8 @@ const emailsAdmin = (process.env.FAROL_EMAILS_ADMIN ?? "")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
 
+export const ehAdmin = (email: string | null | undefined) => !!email && emailsAdmin.includes(email.toLowerCase());
+
 /** Quem está vendo a página e se tem acesso de assinante. Uma consulta por requisição. */
 export const acesso = cache(async (): Promise<Acesso> => {
   const s = await auth();

@@ -63,7 +63,7 @@ export default function Busca({ assinante, opcoes, filtrosIniciais, totais }: Pr
   useEffect(() => {
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/pontos?${qsFiltros}`, { signal: ctl.signal })
+      fetch(qsFiltros ? `/api/pontos?${qsFiltros}` : "/api/pontos", { signal: ctl.signal })
         .then((r) => r.json())
         .then((d) => {
           const ps: PontoCompacto[] = d.pontos ?? [];

@@ -117,7 +117,7 @@ export async function processarEventosAlerta(limite = 500): Promise<ResultadoEnv
 const LIMIARES: { tipo: TipoLembrete; intervalo: string }[] = [
   { tipo: "lembrete_7d", intervalo: "7 days" },
   { tipo: "lembrete_1d", intervalo: "1 day" },
-  { tipo: "lembrete_1h", intervalo: "1 hour" },
+  { tipo: "lembrete_1h", intervalo: "90 minutes" },
 ];
 
 /** Varre alertas de imóvel com leilão chegando e manda o lembrete de cada faixa (7d/1d/1h) uma vez só. */
@@ -183,6 +183,8 @@ export async function processarBuscasSalvas(): Promise<ResultadoEnvio> {
 }
 
 export async function processarNotificacoes(): Promise<{ eventos: ResultadoEnvio; lembretes: ResultadoEnvio; buscas: ResultadoEnvio }> {
+  // o aviso precisa do preço atual, mesmo que a coleta ainda não tenha terminado
+  await consulta("refresh materialized view concurrently busca_pronta").catch((e) => console.error("[notificacoes] busca não atualizada:", e.message));
   const eventos = await processarEventosAlerta();
   const lembretes = await processarLembretes();
   const buscas = await processarBuscasSalvas();

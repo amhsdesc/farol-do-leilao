@@ -16,7 +16,7 @@ export default async function Alertas() {
     return (
       <Travado
         titulo="Não perca o dia do leilão"
-        texto="Escolha um imóvel e receba o aviso onde preferir: e-mail, WhatsApp ou Telegram."
+        texto="Escolha um imóvel e receba o aviso onde preferir: e-mail ou WhatsApp."
         itens={[
           "7 dias antes, para ler o edital e se cadastrar no leiloeiro",
           "1 dia e 1 hora antes de começar",
@@ -38,7 +38,7 @@ export default async function Alertas() {
       <header className="calc-topo">
         <h1 className="titulo-pagina">Meus alertas</h1>
         <p className="texto">
-          Por e-mail e WhatsApp, por enquanto (Telegram chega numa próxima etapa). Ative ou pause quando quiser.
+          Por e-mail e WhatsApp, por enquanto. Ative ou pause quando quiser.
         </p>
         <p className="muted">
           {limite === null ? `${ativos} alerta${ativos === 1 ? "" : "s"} ativo${ativos === 1 ? "" : "s"}` : `${ativos} de ${limite} alertas ativos`}

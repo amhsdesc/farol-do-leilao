@@ -106,7 +106,8 @@ export default function CalculadoraApp({ prefill, pesquisaMercadoDisponivel }: {
   const [reinveste, setReinveste] = useState(false);
   const [meta, setMeta] = useState("20");
   // ajustes finos
-  const [comissao, setComissao] = useState(String(P.COMISSAO_LEILOEIRO_PCT));
+  // em venda direta não há leiloeiro: começa em zero (dá para ajustar)
+  const [comissao, setComissao] = useState(String(modalidade === "venda_direta" ? 0 : P.COMISSAO_LEILOEIRO_PCT));
   const [advogado, setAdvogado] = useState(String(P.ADVOGADO_PCT));
   const [itbi, setItbi] = useState("");
   const [cartorio, setCartorio] = useState("");
@@ -202,7 +203,11 @@ export default function CalculadoraApp({ prefill, pesquisaMercadoDisponivel }: {
           <div className="dupla">
             <label className="campo">
               <span>Tipo de venda</span>
-              <select value={modalidade} onChange={(e) => setModalidade(e.target.value as Modalidade)}>
+              <select value={modalidade} onChange={(e) => {
+                const m = e.target.value as Modalidade;
+                setModalidade(m);
+                setComissao(String(m === "venda_direta" ? 0 : P.COMISSAO_LEILOEIRO_PCT));
+              }}>
                 <option value="extrajudicial">Leilão extrajudicial (banco)</option>
                 <option value="judicial">Leilão judicial</option>
                 <option value="venda_direta">Venda direta</option>
@@ -256,7 +261,7 @@ export default function CalculadoraApp({ prefill, pesquisaMercadoDisponivel }: {
           ) : null}
           {amostrasMercado && amostrasMercado.length > 0 && (
             <details className="anuncios-mercado" open>
-              <summary>{amostrasMercado.length} anúncios usados na pesquisa</summary>
+              <summary>Ver {amostrasMercado.length} anúncios parecidos</summary>
               {observacaoMercado && <p className="muted nota">{observacaoMercado}</p>}
               <ul>
                 {amostrasMercado.map((a, i) => (

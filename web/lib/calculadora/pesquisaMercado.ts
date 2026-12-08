@@ -8,7 +8,7 @@
  *     BAIRRO pedido (ou da cidade, quando não há bairro);
  *  3) só então a API da Anthropic com busca na web (poucos centavos por pesquisa).
  */
-import { buscarNoChaves } from "./mercadoMcp.ts";
+import { buscarNoChaves, pareceLeilao } from "./mercadoMcp.ts";
 
 export type EntradaPesquisaMercado = {
   uf: string;
@@ -148,7 +148,7 @@ async function comCache(chave: string[], buscar: () => Promise<ResultadoPesquisa
         if (!r.ok) throw new NaoGuardar(r); // lançar impede que a falha vire "resposta guardada"
         return r;
       },
-      ["mercado-v3", ...chave],
+      ["mercado-v4", ...chave],
       { revalidate: TRINTA_DIAS },
     )();
   } catch (err) {
@@ -167,7 +167,7 @@ export async function pesquisarValorMercado(e: EntradaPesquisaMercado): Promise<
   const local = [e.bairro, e.cidade, e.uf].filter(Boolean).join(", ");
   const faixa = faixaDeArea(e.area);
 
-  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no máximo 2 buscas), ignore aluguel e outliers.
+  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no máximo 2 buscas), ignore aluguel, leilão, venda direta de banco e outliers.
 Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavras):
 \`\`\`json
 {"amostras":[{"titulo":"...","preco":0,"area":0,"url":"https://..."}],"observacao":"opcional, 1 frase curta"}
@@ -239,7 +239,7 @@ async function buscarNaWeb(prompt: string): Promise<ResultadoPesquisaMercado> {
 
     const amostras: AmostraMercado[] = (json.amostras ?? [])
       .map((a) => a as Record<string, unknown>)
-      .filter((a) => typeof a.preco === "number" && typeof a.area === "number" && a.area > 0)
+      .filter((a) => typeof a.preco === "number" && typeof a.area === "number" && a.area > 0 && !pareceLeilao(`${a.titulo} ${a.url}`))
       .map((a) => ({
         titulo: String(a.titulo ?? "Anúncio"),
         preco: Number(a.preco),
