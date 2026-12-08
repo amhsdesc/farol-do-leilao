@@ -1,4 +1,9 @@
 -- Busca sem leilões vencidos nem lances irrisórios; e "Rio De Janeiro" vira "Rio de Janeiro".
+-- Uma data ainda vale até a hora do leilão; quando a fonte só informa o dia (00:00), vale até o fim do dia.
+create or replace function data_ainda_vale(d timestamptz) returns boolean language sql stable as $$
+    select d + case when (d at time zone 'America/Sao_Paulo')::time = '00:00' then interval '1 day' else interval '0' end >= now()
+$$;
+
 drop view if exists vw_busca;
 create view vw_busca as
 with ativos as (
@@ -19,7 +24,7 @@ with ativos as (
     where l.status in ('ativo', 'suspenso') and l.imovel_id is not null
       -- leilão cuja última data já passou sai da busca (o lote e o histórico continuam no banco)
       and (l.modalidade = 'venda_direta'
-           or coalesce(greatest(l.data_praca1, l.data_praca2), 'infinity') >= now() - interval '1 day')
+           or coalesce(data_ainda_vale(greatest(l.data_praca1, l.data_praca2)), true))
 )
 select i.id                          as imovel_id,
        i.tipo, i.uf, i.cidade, i.bairro, i.endereco,
@@ -42,9 +47,9 @@ select i.id                          as imovel_id,
        a.praca_atual,
        a.data_praca1, a.data_praca2,
        -- a próxima data de lance que ainda vai acontecer (venda direta não tem)
-       case when a.praca_atual is distinct from 2 and a.data_praca1 >= now() - interval '1 day' then a.data_praca1
-            when a.data_praca2 >= now() - interval '1 day' then a.data_praca2
-            when a.data_praca1 >= now() - interval '1 day' then a.data_praca1 end as data_leilao,
+       case when a.praca_atual is distinct from 2 and data_ainda_vale(a.data_praca1) then a.data_praca1
+            when data_ainda_vale(a.data_praca2) then a.data_praca2
+            when data_ainda_vale(a.data_praca1) then a.data_praca1 end as data_leilao,
        a.ocupacao_consolidada        as ocupacao,
        a.debitos_consolidado         as debitos_por_conta,
        a.aceita_financiamento, a.aceita_fgts, a.aceita_parcelamento,

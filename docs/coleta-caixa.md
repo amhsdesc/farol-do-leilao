@@ -4,7 +4,7 @@ A Caixa responde **403** aos servidores do GitHub Actions. A lista abre normalme
 Não contornamos o bloqueio (nada de disfarçar o robô): rodamos de outra máquina e pedimos liberação.
 
 ## 1. Testar o robô nesta conexão
-    .\scripts\testar-caixa.ps1 -Contato seu@email.com
+    .\scripts\testar-caixa.ps1
 `HTTP 200` nas duas linhas: siga para o passo 2. `HTTP 403`: vá para o plano B.
 
 ## 2. Ligar a coleta na máquina
@@ -30,4 +30,4 @@ mantenho o Farol do Leilão (faroldoleilao.com.br), que divulga imóveis à vend
 Uso a lista pública "Lista completa de imóveis", com robô identificado e no máximo um acesso a cada 2 segundos.
 Nossos servidores recebem erro 403. Vocês podem liberar esse acesso ou indicar o canal correto para integração?
 Obrigado,
-[nome, e-mail, telefone]
+Farol do Leilão — contato.faroldoleilao@gmail.com

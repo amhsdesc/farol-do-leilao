@@ -12,7 +12,7 @@ concurrency:
 env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-  CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL }}
+  CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL || 'contato.faroldoleilao@gmail.com' }}
   INTERVALO_MINIMO_SEGUNDOS: "2"
   RESPEITAR_ROBOTS: "1"
 

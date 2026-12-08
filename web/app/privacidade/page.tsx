@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Privacidade" };
 
-// RASCUNHO: revisar com advogado antes de publicar. Preencher [RAZÃO SOCIAL], [CNPJ] e [E-MAIL].
+// RASCUNHO: revisar com advogado antes de publicar. Preencher [RAZÃO SOCIAL] e [CNPJ].
 export default function Privacidade() {
   return (
     <main className="pagina estreita texto-legal">

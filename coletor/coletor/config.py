@@ -15,7 +15,7 @@ load_dotenv(RAIZ / ".env")
 @dataclass(frozen=True)
 class Config:
     database_url: str = os.getenv("DATABASE_URL", "postgresql://farol:farol@localhost:5432/farol")
-    contato: str = os.getenv("CONTATO_EMAIL", "contato@exemplo.com")
+    contato: str = os.getenv("CONTATO_EMAIL", "contato.faroldoleilao@gmail.com")
     anthropic_api_key: str | None = os.getenv("ANTHROPIC_API_KEY") or None
     modelo_llm: str = os.getenv("MODELO_LLM", "claude-haiku-5-5")
     intervalo_minimo: float = float(os.getenv("INTERVALO_MINIMO_SEGUNDOS", "2"))

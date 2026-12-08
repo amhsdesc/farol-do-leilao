@@ -12,7 +12,7 @@
 export type TipoBuscaMcp = { propertyType: string };
 
 const URL_MCP = "https://www.chavesnamao.com.br/api/mcp/";
-const UA = "FarolDoLeilaoBot/0.1 (+https://faroldoleilao.com.br; agregador de leiloes; contato: desc.alex@gmail.com)";
+const UA = "FarolDoLeilaoBot/0.1 (+https://faroldoleilao.com.br; agregador de leiloes; contato: contato.faroldoleilao@gmail.com)";
 
 const TIPOS_MCP: Record<string, string> = {
   apartamento: "apartamento",

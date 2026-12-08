@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Termos de uso" };
 
-// RASCUNHO: revisar com advogado antes de publicar. Preencher [RAZÃO SOCIAL], [CNPJ], [E-MAIL] e [CIDADE].
+// RASCUNHO: revisar com advogado antes de publicar. Preencher [RAZÃO SOCIAL], [CNPJ] e [CIDADE].
 export default function Termos() {
   return (
     <main className="pagina estreita texto-legal">
@@ -63,7 +63,7 @@ export default function Termos() {
       <h2>8. Mudanças e contato</h2>
       <p>
         Podemos atualizar estes termos; avisaremos os assinantes por e-mail antes de mudanças importantes. Dúvidas:
-        contato.faroldoleilao@gmai.com. Fica eleito o foro de Brasília-DF, sem prejuízo do foro do domicílio do consumidor.
+        contato.faroldoleilao@gmail.com. Fica eleito o foro de Brasília-DF, sem prejuízo do foro do domicílio do consumidor.
       </p>
     </main>
   );

@@ -1,6 +1,6 @@
 # Pergunta uma vez: a Caixa responde ao NOSSO robo (identificado pelo nome) a partir desta conexao?
-# Nao grava nada. Uso:  .\scripts\testar-caixa.ps1 -Contato voce@exemplo.com
-param([Parameter(Mandatory = $true)][string]$Contato)
+# Nao grava nada. Uso:  .\scripts\testar-caixa.ps1
+param([string]$Contato = "contato.faroldoleilao@gmail.com")
 $agente = "FarolDoLeilaoBot/0.1 (+agregador de leiloes; contato: $Contato)"
 $base = "https://venda-imoveis.caixa.gov.br"
 foreach ($u in "$base/listaweb/Lista_imoveis_DF.csv", "$base/sistema/detalhe-imovel.asp?hdnimovel=8444407106520") {
