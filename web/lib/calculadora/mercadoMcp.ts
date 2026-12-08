@@ -54,9 +54,13 @@ export function mediana(valores: number[]): number {
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }
 
+/** Anúncio de leilão ou venda de retomado não é preço de mercado: é o que queremos comparar. */
+export const pareceLeilao = (texto: string) => /leil[aãõ]|arremat|retomad|venda[ -]direta|im[oó]vel[ -]caixa/i.test(texto);
+
 /** Calcula a mediana de R$/m² descartando valores absurdos (erro de cadastro: preço de aluguel, área errada). */
 export function resumir(anuncios: AnuncioMcp[]): { precoM2: number; usados: AnuncioMcp[] } | null {
   if (!anuncios.length) return null;
+  anuncios = anuncios.filter((a) => !pareceLeilao(`${a.titulo} ${a.url ?? ""}`));
   const med = mediana(anuncios.map((a) => a.precoM2));
   const usados = anuncios.filter((a) => a.precoM2 >= med * 0.4 && a.precoM2 <= med * 2.5);
   if (!usados.length) return null;

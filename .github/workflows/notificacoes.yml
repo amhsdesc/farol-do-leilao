@@ -2,7 +2,7 @@ name: Notificações
 
 on:
   schedule:
-    - cron: "*/20 * * * *" # a cada 20 min: eventos do coletor, lembretes de leilão e buscas salvas
+    - cron: "7 * * * *" # de hora em hora, para o banco poder dormir: eventos do coletor, lembretes de leilão e buscas salvas
   workflow_dispatch: {}
 
 jobs:

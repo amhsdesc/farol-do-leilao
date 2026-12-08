@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Simbolo } from "@/components/Logo";
 import { MenuCelular } from "@/components/MenuCelular";
 import { Cadeado } from "@/components/busca/PainelFiltros";
-import { acesso } from "@/lib/acesso";
+import { Analytics } from "@vercel/analytics/next";
+import { acesso, ehAdmin } from "@/lib/acesso";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.faroldoleilao.com.br"),
   title: { default: "Farol do Leilão — Encontre. Faça a conta. Decida.", template: "%s · Farol do Leilão" },
   description: "Leilão de imóveis sem susto, para quem está começando: Caixa, bancos e leiloeiros oficiais numa busca só, com a conta feita antes do lance.",
 };
@@ -58,11 +60,13 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {children}
         <footer className="rodape">
           <span>Farol do Leilão · dados copiados das fontes oficiais; confira sempre o edital antes de dar lance.</span>
-          <Link href="/fontes">Fontes e atualização</Link>
+          <Link href="/contato">Contato</Link>
+          {ehAdmin(usuario?.email) && <Link href="/fontes">Fontes e atualização</Link>}
           <Link href="/termos">Termos de uso</Link>
           <Link href="/privacidade">Privacidade</Link>
           {modoTeste && <span className="teste">Modo teste ligado (login e pagamento simulados)</span>}
         </footer>
+        <Analytics />
       </body>
     </html>
   );

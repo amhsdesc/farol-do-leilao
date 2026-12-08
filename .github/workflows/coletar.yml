@@ -14,6 +14,7 @@ env:
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL || 'contato.faroldoleilao@gmail.com' }}
   INTERVALO_MINIMO_SEGUNDOS: "2"
+  SEM_ATUALIZAR_BUSCA: "1" # um refresh só, no último job
   RESPEITAR_ROBOTS: "1"
 
 jobs:
@@ -221,3 +222,6 @@ jobs:
       - run: python -m coletor geocodificar
       - name: Classificar (tags airbnb, praia, turístico, universitário; sem IA)
         run: python -m coletor classificar
+      - name: Atualizar a busca do site
+        if: always()
+        run: python -m coletor atualizar-busca

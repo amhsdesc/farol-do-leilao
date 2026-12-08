@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { acesso, ehAdmin } from "@/lib/acesso";
 import { painelFontes } from "@/lib/consultas";
 import { quando } from "@/lib/formato";
 
@@ -13,6 +15,7 @@ const TIPO: Record<string, string> = {
 };
 
 export default async function Fontes() {
+  if (!ehAdmin((await acesso()).usuario?.email)) notFound(); // mostra erros internos da coleta
   const fontes = await painelFontes();
   const ativas = fontes.filter((f) => f.ativa);
   const comProblema = ativas.filter((f) => f.status === "erro" || f.status === "parcial").length;
