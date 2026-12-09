@@ -2,6 +2,9 @@
 $raiz = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force "$raiz\dados" | Out-Null
 Set-Location "$raiz\coletor"
+# o Python do Windows escreve o log em cp1252 e quebra na seta "->" das mensagens; UTF-8 resolve
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
 $env:CAIXA_DETALHE_MAX = "2000"
 $env:CAIXA_DETALHE_SEGUNDOS = "600"   # 27 UFs em sequencia precisam caber no intervalo de 8 h
 $env:FONTE_MAX_SEGUNDOS = "2100"
