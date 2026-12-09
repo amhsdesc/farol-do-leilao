@@ -8,4 +8,9 @@ $env:FONTE_MAX_SEGUNDOS = "2100"
 $log = "$raiz\dados\coleta-caixa.log"
 "=== $(Get-Date -Format s) ===" >> $log
 & "$raiz\.venv\Scripts\python.exe" -m coletor coletar --tipo csv_caixa *>> $log
+# Superbid tambem por aqui, so se a pessoa escolheu na instalacao (FAROL_LOCAL_SUPERBID=1 no .env)
+if ((Test-Path "$raiz\.env") -and (Select-String -Path "$raiz\.env" -Pattern "^FAROL_LOCAL_SUPERBID=1" -Quiet)) {
+    & "$raiz\.venv\Scripts\python.exe" -m coletor coletar superbid *>> $log
+}
 & "$raiz\.venv\Scripts\python.exe" -m coletor geocodificar --limite 300 *>> $log
+& "$raiz\.venv\Scripts\python.exe" -m coletor atualizar-busca *>> $log

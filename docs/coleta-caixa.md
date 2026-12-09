@@ -9,6 +9,8 @@ pelo GitHub. O workflow **Importar Caixa** grava tudo sem fazer nenhum pedido ao
 Imóveis novos entram sem os dados da página de detalhe (FGTS, praças, fotos) até haver acesso liberado.
 
 ## Alternativa automática: uma máquina no Brasil
+Atalho: `scripts\instalar-coleta-local.ps1` faz os passos 1 a 5 abaixo (e testa Caixa e Superbid). Depois, só o passo 6.
+
 Só funciona se o robô não for recusado nessa conexão. Teste com `.\scripts\testar-caixa.ps1`; com `HTTP 200`:
 1. Instale Python 3.11+ e Git, e clone o repositório.
 2. Na raiz: `python -m venv .venv` e `.venv\Scripts\pip install -e coletor`
