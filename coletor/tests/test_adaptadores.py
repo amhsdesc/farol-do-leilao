@@ -31,6 +31,18 @@ def test_caixa_arquivo_local():
     assert len(list(CaixaCSV(fonte, None).coletar())) == 3
 
 
+def test_caixa_lista_nacional_baixada_a_mao(tmp_path, monkeypatch):
+    df = (FIX / "Lista_imoveis_DF.csv").read_bytes()
+    go = (FIX / "Lista_imoveis_GO.csv").read_bytes()
+    linhas_go = [l for l in go.splitlines(keepends=True) if b";GO;" in l.replace(b" ", b"")]
+    (tmp_path / "Lista_imoveis_geral (1).csv").write_bytes(df.rstrip() + b"\n" + b"".join(linhas_go))
+    monkeypatch.setenv("CAIXA_PASTA_CSV", str(tmp_path))
+    fonte = {"id": "caixa-df", "tipo": "csv_caixa", "uf": ["DF"]}
+    lotes = list(CaixaCSV(fonte, None).coletar())  # sem cliente: nenhum pedido à Caixa
+    assert len(lotes) == 3 and {l.uf for l in lotes} == {"DF"}
+    assert len(list(CaixaCSV({**fonte, "uf": ["GO"]}, None).coletar())) == len(linhas_go) > 0
+
+
 FONTE_SELETORES = {
     "id": "leiloeiro-teste", "tipo": "seletores", "uf": ["DF"],
     "listagem": {"url": SITE + "/imoveis?pagina={pagina}", "paginas_max": 5, "item": "div.card-lote",

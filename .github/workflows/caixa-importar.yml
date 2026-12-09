@@ -1,0 +1,102 @@
+name: Importar Caixa
+
+# A Caixa responde 403 ao robô. Alguém baixa a lista no navegador e envia para listas-caixa/ (ver o README de lá).
+# Nenhum pedido é feito ao site da Caixa aqui: o que já tinha sido lido das páginas de detalhe é só repassado.
+on:
+  push:
+    branches: [master]
+    paths: ["listas-caixa/*.csv"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: caixa-importar
+  cancel-in-progress: false
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL || 'contato.faroldoleilao@gmail.com' }}
+  CAIXA_PASTA_CSV: ${{ github.workspace }}/listas-caixa
+  CAIXA_DETALHE_MAX: "0"
+  CAIXA_FOTO_SEGUNDOS: "0"
+  FONTE_MAX_SEGUNDOS: "2100"
+  SEM_ATUALIZAR_BUSCA: "1"
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matriz: ${{ steps.ufs.outputs.matriz }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: ufs
+        run: |
+          python3 <<'PY'
+          import glob, json, os, re, subprocess, time
+          ufs = set()
+          for arq in glob.glob("listas-caixa/Lista_imoveis_*.csv"):
+              quando = int(subprocess.check_output(["git", "log", "-1", "--format=%ct", "--", arq]))
+              if time.time() - quando > 48 * 3600:
+                  continue
+              nome = re.match(r"Lista_imoveis_([A-Za-z]+)", os.path.basename(arq))
+              if not nome:
+                  continue
+              if nome.group(1).lower() == "geral":
+                  ufs |= {os.path.basename(f)[6:-5] for f in glob.glob("coletor/fontes/caixa/caixa-*.yaml")}
+              elif os.path.exists(f"coletor/fontes/caixa/caixa-{nome.group(1).lower()}.yaml"):
+                  ufs.add(nome.group(1).lower())
+          if not ufs:
+              raise SystemExit("Nenhuma lista enviada nas últimas 48 h (Lista_imoveis_geral.csv ou Lista_imoveis_UF.csv).")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"matriz={json.dumps(sorted(ufs))}\n")
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e coletor
+      - run: python -m coletor migrar
+        working-directory: coletor
+
+  importar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        uf: ${{ fromJson(needs.preparar.outputs.matriz) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Datar as listas pelo envio (o checkout põe a hora de agora)
+        run: |
+          for f in listas-caixa/*.csv; do touch -d "@$(git log -1 --format=%ct -- "$f")" "$f"; done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e coletor
+      - run: python -m coletor coletar --limite-minutos 35 caixa-${{ matrix.uf }}
+        working-directory: coletor
+
+  publicar:
+    needs: importar
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e coletor
+      - run: python -m coletor geocodificar --max-segundos 900
+        working-directory: coletor
+      - run: python -m coletor classificar
+        working-directory: coletor
+      - run: python -m coletor atualizar-busca
+        if: always()
+        working-directory: coletor

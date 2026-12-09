@@ -13,6 +13,7 @@ from . import registro
 from .banco import conectar, migrar
 from .coleta import executar
 from .config import config
+from .normalizar import sem_acento, simplificar
 
 
 
@@ -341,11 +342,35 @@ def padronizar_comitentes(conn) -> int:
     return n
 
 
+def padronizar_cidades(conn) -> int:
+    """Uma grafia por cidade ("Sao Paulo", "SÃO PAULO" → "São Paulo"), escolhida entre as que já estão no banco:
+    primeiro a acentuada, depois a que não é toda maiúscula/minúscula, depois a mais usada. Só mexe na ficha
+    (imovel); o histórico dos lotes fica como veio da fonte."""
+    with conn.cursor() as cur:
+        cur.execute("""select uf, cidade, count(*) n from imovel
+                       where uf is not null and cidade is not null group by uf, cidade""")
+        grupos: dict[tuple, list] = {}
+        for r in cur.fetchall():
+            grupos.setdefault((r["uf"], simplificar(r["cidade"])), []).append((r["cidade"], r["n"]))
+        total = 0
+        for (uf, _), grafias in grupos.items():
+            if len(grafias) < 2:
+                continue
+            melhor = max(grafias, key=lambda g: (
+                sem_acento(g[0]) != g[0], not (g[0].isupper() or g[0].islower()), g[1], g[0]))[0]
+            cur.execute("update imovel set cidade = %s where uf = %s and cidade = any(%s)",
+                        (melhor, uf, [g for g, _ in grafias if g != melhor]))
+            total += cur.rowcount
+    conn.commit()
+    return total
+
+
 def cmd_classificar(a):
     from .classificar import Classificador
     with conectar() as conn:
         migrar(conn)
         print(f"{padronizar_comitentes(conn)} lotes com comitente padronizado")
+        print(f"{padronizar_cidades(conn)} imóveis com o nome da cidade padronizado")
         r = Classificador(conn).executar(a.limite)
     print(f"{r['imoveis']} imóveis lidos, {r['alterados']} com tags novas | airbnb: {r['airbnb']} | praia: {r['praia']} | "
           f"turístico: {r['turistico']} | universitário: {r['universitario']}")

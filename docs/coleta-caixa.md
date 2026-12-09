@@ -3,11 +3,13 @@
 A Caixa responde **403** aos servidores do GitHub Actions. A lista abre normalmente de um computador no Brasil.
 Não contornamos o bloqueio (nada de disfarçar o robô): rodamos de outra máquina e pedimos liberação.
 
-## 1. Testar o robô nesta conexão
-    .\scripts\testar-caixa.ps1
-`HTTP 200` nas duas linhas: siga para o passo 2. `HTTP 403`: vá para o plano B.
+## Como atualizar hoje: enviar a lista (sem computador ligado)
+Passo a passo em [`listas-caixa/README.md`](../listas-caixa/README.md): baixar a lista **Geral** no navegador e enviar
+pelo GitHub. O workflow **Importar Caixa** grava tudo sem fazer nenhum pedido ao site da Caixa.
+Imóveis novos entram sem os dados da página de detalhe (FGTS, praças, fotos) até haver acesso liberado.
 
-## 2. Ligar a coleta na máquina
+## Alternativa automática: uma máquina no Brasil
+Só funciona se o robô não for recusado nessa conexão. Teste com `.\scripts\testar-caixa.ps1`; com `HTTP 200`:
 1. Instale Python 3.11+ e Git, e clone o repositório.
 2. Na raiz: `python -m venv .venv` e `.venv\Scripts\pip install -e coletor`
 3. Copie `.env.example` para `.env` e preencha `DATABASE_URL` (a do Neon) e `CONTATO_EMAIL`.
@@ -16,11 +18,6 @@ Não contornamos o bloqueio (nada de disfarçar o robô): rodamos de outra máqu
 6. No GitHub: Settings > Secrets and variables > Actions > Variables > `CAIXA_FORA_DO_GITHUB` = `1`.
 
 Não registre essa máquina como "self-hosted runner": o repositório é público e qualquer pull request poderia rodar código nela.
-
-## Plano B: robô recusado também no Brasil
-Baixe as listas no navegador em https://venda-imoveis.caixa.gov.br/sistema/download-lista.asp ,
-guarde em uma pasta e ponha no `.env`: `CAIXA_PASTA_CSV=C:\caminho\da\pasta`.
-Arquivos com mais de 48 h são ignorados. As páginas de detalhe continuam dependendo da liberação.
 
 ## Pedido formal (enviar à Ouvidoria / canal de imóveis da Caixa)
 Assunto: Acesso automatizado à lista pública de imóveis à venda

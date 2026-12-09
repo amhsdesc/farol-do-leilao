@@ -96,6 +96,13 @@ function consolidar(lotes: Lote[], campo: "aceita_fgts" | "aceita_financiamento"
   return null;
 }
 
+/** Endereço sem repetir o bairro quando a fonte já o escreveu dentro do logradouro. */
+function linhaEndereco(endereco: string | null, bairro: string | null, cidade: string | null | false) {
+  const simples = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const repetido = endereco && bairro && simples(endereco).includes(simples(bairro));
+  return [endereco, repetido ? null : bairro, cidade].filter(Boolean).join(" · ");
+}
+
 function dataProxima(l: Lote | undefined) {
   if (!l || l.modalidade === "venda_direta") return null;
   return l.praca_atual === 2 ? l.data_praca2 : (l.data_praca1 ?? l.data_praca2);
@@ -219,7 +226,7 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
             {[TIPOS[im.tipo] ?? "Imóvel", MODALIDADES[melhor?.modalidade ?? ""], im.cidade && `${im.cidade}/${im.uf}`].filter(Boolean).join(" · ")}
           </span>
           <h1>{titulo}</h1>
-          <p className="muted">{[im.endereco, im.bairro, im.cidade && `${im.cidade}/${im.uf}`].filter(Boolean).join(" · ")}</p>
+          <p className="muted">{linhaEndereco(im.endereco, im.bairro, im.cidade && `${im.cidade}/${im.uf}`)}</p>
           <div className="chips">
             {encerrado && <span className="chip chip-ruim">{lotes.every(venceu) ? "Leilão já realizado" : "Não está mais à venda nas fontes"}</span>}
             {melhor?.status === "suspenso" && <span className="chip chip-ruim">Suspenso</span>}
@@ -245,7 +252,7 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
           <section className="painel">
             <h2>O imóvel</h2>
             <div className="dados">
-              <div className="dado"><span>Lance mínimo agora</span><b>{reais(melhor?.lance_minimo)}</b></div>
+              <div className="dado"><span>{encerrado ? "Último lance mínimo" : "Lance mínimo agora"}</span><b>{reais(melhor?.lance_minimo)}</b></div>
               <div className="dado"><span>Avaliação do edital</span><b>{reais(melhor?.valor_avaliacao)}</b></div>
               <div className="dado"><span>Desconto sobre a avaliação</span><b className="bom">{porcento(desconto)}</b></div>
               <div className="dado"><span>Valor de mercado</span><b className="muted">em breve</b></div>
@@ -401,22 +408,29 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
 
         <aside className="ficha-lateral">
           <section className="painel cartao-lance">
-            <span className="rotulo">{melhor?.modalidade === "venda_direta" ? "Venda direta" : "Próximo leilão"}</span>
-            {melhor?.modalidade === "venda_direta" ? (
+            <span className="rotulo">{encerrado ? "Encerrado" : melhor?.modalidade === "venda_direta" ? "Venda direta" : "Próximo leilão"}</span>
+            {encerrado ? (
+              <>
+                <b className="lance-data">Não está mais à venda</b>
+                <span className="muted">Os valores abaixo são os últimos publicados.</span>
+              </>
+            ) : melhor?.modalidade === "venda_direta" ? (
               <b className="lance-data">Propostas a qualquer momento</b>
             ) : (
               <>
                 <b className="lance-data num">{data ? quando(data) : "Data a confirmar"}</b>
-                {falta && !encerrado && <span className={`contagem ${falta.classe}`}>{falta.texto}</span>}
+                {falta && <span className={`contagem ${falta.classe}`}>{falta.texto}</span>}
               </>
             )}
             <div className="lance-valor">
-              <span>Lance mínimo</span>
+              <span>{encerrado ? "Último lance mínimo" : "Lance mínimo"}</span>
               <b className="num">{reais(melhor?.lance_minimo)}</b>
               {desconto != null && desconto > 0 && <span className="selo-desconto estatico">−{porcento(desconto)} da avaliação</span>}
             </div>
             <div className="lance-acoes">
-              {assinante ? (
+              {encerrado ? (
+                <Link className="botao" href="/">Ver imóveis à venda</Link>
+              ) : assinante ? (
                 <>
                   {melhor?.url && <a className="botao" href={`/ir/${melhor.id}`} target="_blank" rel="noopener">Ir ao site do leiloeiro ↗</a>}
                   <BotaoAlerta imovelId={im.id} ativoInicial={alertaExistente?.ativo ?? false} textoCriar={textoAlerta} />

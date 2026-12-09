@@ -128,7 +128,7 @@ def para_lote(r: dict[str, str]) -> LoteBruto | None:
         descricao=desc or None,
         tipo=tipo,
         modalidade=mod or None,
-        uf=r.get("uf"),
+        uf=(r.get("uf") or "").strip().upper() or None,
         cidade=cidade,
         bairro=bairro,
         endereco=r.get("endereco"),
@@ -147,15 +147,20 @@ class CaixaCSV(Adaptador):
     def _baixado_a_mao(self, uf: str) -> bytes | None:
         """Plano B quando a Caixa recusa o robô: a pessoa baixa a lista no navegador e aponta CAIXA_PASTA_CSV.
 
-        Arquivo com mais de 48 h é ignorado, para lista velha nunca marcar imóvel como removido.
+        Vale a lista da UF (Lista_imoveis_DF.csv) ou a nacional (Lista_imoveis_geral.csv), a mais recente das duas;
+        o navegador pode acrescentar " (1)" ao nome. Arquivo com mais de 48 h é ignorado, para lista velha nunca
+        marcar imóvel como removido.
         """
         pasta = os.getenv("CAIXA_PASTA_CSV")
         if not pasta:
             return None
-        caminho = Path(pasta) / f"Lista_imoveis_{uf}.csv"
-        if not caminho.exists() or time.time() - caminho.stat().st_mtime > 48 * 3600:
+        recentes = [
+            c for nome in (uf, "geral") for c in Path(pasta).glob(f"Lista_imoveis_{nome}*.csv")
+            if time.time() - c.stat().st_mtime <= 48 * 3600
+        ]
+        if not recentes:
             return None
-        return caminho.read_bytes()
+        return max(recentes, key=lambda c: c.stat().st_mtime).read_bytes()
 
     def _baixar(self, uf: str) -> bytes:
         manual = self._baixado_a_mao(uf)
@@ -307,7 +312,7 @@ class CaixaCSV(Adaptador):
             return
         with self.conn.cursor() as cur:
             cur.execute(
-                "select id_externo, cardinality(fotos) as n, dados->'caixa_foto' as f from lote where fonte_id = %s",
+                "select id_externo, fotos, dados->'caixa_foto' as f from lote where fonte_id = %s",
                 (self.fonte["id"],),
             )
             estado = {r["id_externo"]: r for r in cur.fetchall()}
@@ -318,18 +323,20 @@ class CaixaCSV(Adaptador):
             if lote.fotos:  # o detalhe já trouxe
                 continue
             e = estado.get(lote.id_externo)
-            if e and (e.get("n") or 0) > 0:
+            if e and e.get("fotos"):  # repassa: a gravação sobrescreve o lote, e sem isso a foto sumiria
+                lote.fotos = list(e["fotos"])
                 continue
             f = e.get("f") if e and isinstance(e.get("f"), dict) else None
             if f and f.get("verificado_em") and not self._antes_de(f["verificado_em"], timedelta(days=FOTO_REVERIFICAR_DIAS), agora):
                 lote.dados = {**lote.dados, "caixa_foto": f}
                 continue
             fila.append(lote)
-        fila = fila[:FOTO_MAX_POR_RODADA]
+        max_s = float(os.getenv("CAIXA_FOTO_SEGUNDOS") or FOTO_MAX_SEGUNDOS)
+        fila = fila[:FOTO_MAX_POR_RODADA] if max_s > 0 else []  # 0 = nenhum pedido à Caixa (importação de lista)
         inicio = time.monotonic()
 
         def trabalhar(lote: LoteBruto) -> tuple[LoteBruto, list[str] | None]:
-            if time.monotonic() - inicio > FOTO_MAX_SEGUNDOS:
+            if time.monotonic() - inicio > max_s:
                 return lote, None
             try:
                 return lote, self._fotos_do_imovel(lote.id_externo)
@@ -367,6 +374,8 @@ class CaixaCSV(Adaptador):
                 falhas.append(uf)
                 continue
             for r in registros:
+                if (r.get("uf") or uf).strip().upper() != uf:  # a lista nacional traz todos os estados
+                    continue
                 lote = para_lote(r)
                 if lote:
                     lotes.append(lote)
