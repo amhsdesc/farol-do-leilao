@@ -7,7 +7,7 @@ $env:PYTHONUTF8 = "1"
 $env:PYTHONIOENCODING = "utf-8"
 $env:CAIXA_DETALHE_MAX = "2000"
 $env:CAIXA_DETALHE_SEGUNDOS = "600"   # 27 UFs em sequencia precisam caber no intervalo de 8 h
-$env:FONTE_MAX_SEGUNDOS = "2100"
+$env:FONTE_MAX_SEGUNDOS = "3600"
 $log = "$raiz\dados\coleta-caixa.log"
 "=== $(Get-Date -Format s) ===" >> $log
 & "$raiz\.venv\Scripts\python.exe" -m coletor coletar --tipo csv_caixa *>> $log
