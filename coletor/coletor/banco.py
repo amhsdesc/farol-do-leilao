@@ -12,7 +12,10 @@ PASTA_MIGRACOES = RAIZ / "db" / "migrations"
 
 
 def conectar(url: str | None = None) -> psycopg.Connection:
-    return psycopg.connect(url or config.database_url, row_factory=dict_row, autocommit=False)
+    return psycopg.connect(
+        url or config.database_url, row_factory=dict_row, autocommit=False,
+        keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5,
+    )
 
 
 def migrar(conn: psycopg.Connection, pasta: Path = PASTA_MIGRACOES) -> list[str]:

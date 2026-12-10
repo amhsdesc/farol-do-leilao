@@ -7,12 +7,25 @@ from dataclasses import dataclass
 from typing import Any
 
 from .adaptadores import TIPOS, ErroDeFonte
+from .banco import conectar
 from .config import config
 from .http import Cliente
 from .normalizar import normalizar
 from .repositorio import Contadores, Repositorio
 
 log = logging.getLogger(__name__)
+
+
+def _desfazer(conn) -> None:
+    """rollback que não derruba a coleta quando a conexão com o banco já caiu."""
+    try:
+        conn.rollback()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def conexao_perdida(conn) -> bool:
+    return bool(conn.closed or conn.broken)
 
 
 @dataclass
@@ -58,16 +71,18 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
                 lote = normalizar(bruto, adaptador.padroes)
                 repo.gravar(fonte_id, lote, execucao_id, c)
             except Exception as e:  # um lote ruim não derruba a fonte
-                conn.rollback()
+                _desfazer(conn)
+                if conexao_perdida(conn):  # banco caiu: não adianta tentar os próximos lotes
+                    raise ErroDeFonte(f"Conexão com o banco perdida: {e}") from e
                 adaptador.registrar_erro(f"Lote {getattr(bruto, 'id_externo', '?')}: {e}")
         concluida = True
     except ErroDeFonte as e:
         mensagem = str(e)
-        conn.rollback()
+        _desfazer(conn)
     except Exception as e:
         log.exception("Falha na fonte %s", fonte_id)
         mensagem = f"{type(e).__name__}: {e}"
-        conn.rollback()
+        _desfazer(conn)
     finally:
         if proprio:
             cliente.fechar()
@@ -78,5 +93,15 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
         mensagem = f"{mensagem + ' | ' if mensagem else ''}{len(adaptador.erros)} aviso(s): {amostra}"
     if adaptador.avisos:  # só informação: não conta como erro, então não bloqueia a remoção de lotes
         mensagem = f"{mensagem + ' | ' if mensagem else ''}{'; '.join(adaptador.avisos)}"
-    status = repo.finalizar_execucao(execucao_id, fonte_id, c, ativos_antes, concluida, mensagem)
+    nova = None
+    if conexao_perdida(conn):  # fecha a execução numa conexão nova, para não ficar "rodando" para sempre
+        concluida = False
+        mensagem = mensagem or "Conexão com o banco perdida durante a coleta."
+        nova = conectar()
+        repo = Repositorio(nova)
+    try:
+        status = repo.finalizar_execucao(execucao_id, fonte_id, c, ativos_antes, concluida, mensagem)
+    finally:
+        if nova is not None:
+            nova.close()
     return Resultado(fonte_id, status, c, time.monotonic() - inicio, mensagem)

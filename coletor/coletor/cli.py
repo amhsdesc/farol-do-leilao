@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from . import registro
 from .banco import conectar, migrar
-from .coleta import executar
+from .coleta import conexao_perdida, executar
 from .config import config
 from .normalizar import sem_acento, simplificar
 
@@ -86,8 +86,14 @@ def cmd_coletar(a):
                 print(f"⏱ Prazo de {a.limite_minutos} min do job esgotado; ficam para a próxima rodada: "
                       f"{', '.join(x['id'] for x in alvo[i:])}", flush=True)
                 break
+            if conexao_perdida(conn):
+                conn = conectar()
             print(f"→ {f['id']} ({f['tipo']})...", flush=True)
             r = executar(f, conn)
+            if conexao_perdida(conn):  # o banco derrubou a conexão: reabre e tenta esta fonte de novo, uma vez
+                print("  conexão com o banco caiu; reconectando e tentando de novo...", flush=True)
+                conn = conectar()
+                r = executar(f, conn)
             c = r.contadores
             print(f"  {r.status}: {c.lidos} lidos, {c.novos} novos, {c.alterados} alterados, "
                   f"{c.removidos} removidos, {c.erros} avisos em {r.segundos:.0f}s")
@@ -95,6 +101,8 @@ def cmd_coletar(a):
                 print(f"  {r.mensagem[:500]}")
         # No GitHub são centenas de coletas por rodada: lá a atualização é um passo só, no fim.
         if not os.getenv("SEM_ATUALIZAR_BUSCA"):
+            if conexao_perdida(conn):
+                conn = conectar()
             atualizar_busca(conn)
 
 
