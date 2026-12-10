@@ -90,9 +90,10 @@ def cmd_coletar(a):
                 conn = conectar()
             print(f"→ {f['id']} ({f['tipo']})...", flush=True)
             r = executar(f, conn)
-            if conexao_perdida(conn):  # o banco derrubou a conexão: reabre e tenta esta fonte de novo, uma vez
-                print("  conexão com o banco caiu; reconectando e tentando de novo...", flush=True)
+            if conexao_perdida(conn):
                 conn = conectar()
+            if r.status == "erro" and (r.mensagem or "").startswith("Conexão com o banco perdida"):
+                print("  conexão com o banco caiu; reconectando e tentando de novo...", flush=True)
                 r = executar(f, conn)
             c = r.contadores
             print(f"  {r.status}: {c.lidos} lidos, {c.novos} novos, {c.alterados} alterados, "

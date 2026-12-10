@@ -28,6 +28,25 @@ def conexao_perdida(conn) -> bool:
     return bool(conn.closed or conn.broken)
 
 
+PARADA_MAX_SEGUNDOS = 20  # conexão sem uso por mais que isso é testada antes de gravar
+
+
+def _viva_ou_nova(conn, abertas: list):
+    """Devolve conn se ela responde; senão abre uma nova (guardada em `abertas` para fechar no fim).
+    A leitura das páginas do site pode deixar a conexão parada por minutos e o banco a derruba."""
+    try:
+        if not conexao_perdida(conn):
+            conn.execute("select 1")
+            conn.commit()
+            return conn
+    except Exception:  # noqa: BLE001
+        _desfazer(conn)
+    nova = conectar()
+    abertas.append(nova)
+    log.warning("Conexão com o banco tinha caído; reaberta antes de gravar.")
+    return nova
+
+
 @dataclass
 class Resultado:
     fonte_id: str
@@ -62,27 +81,39 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
     inicio = time.monotonic()
     limite = float(fonte.get("max_segundos") or config.fonte_max_segundos)
     concluida, mensagem = False, None
+    abertas: list = []  # conexões que abrimos aqui por a original ter caído; fechadas no fim
+    atual, ultimo_uso = conn, time.monotonic()
     try:
         for bruto in adaptador.coletar():
+            if time.monotonic() - ultimo_uso > PARADA_MAX_SEGUNDOS:
+                # a leitura das páginas do site deixa o banco parado por minutos: testa e reabre se preciso
+                testada = _viva_ou_nova(atual, abertas)
+                if testada is not atual:
+                    if c.lidos:  # já gravamos lotes com a conexão antiga: o controle de "vistos" se perdeu
+                        raise ErroDeFonte("Conexão com o banco perdida no meio da gravação; refazer na próxima rodada.")
+                    atual, repo = testada, Repositorio(testada)
+                    adaptador.conn = testada
+                ultimo_uso = time.monotonic()
             if time.monotonic() - inicio > limite:
                 # os lotes já lidos ficam gravados; execução vira "erro" e por isso nada é marcado como removido
                 raise ErroDeFonte(f"Tempo esgotado ({limite:.0f}s) nesta fonte; coleta interrompida e retomada na próxima rodada.")
             try:
                 lote = normalizar(bruto, adaptador.padroes)
                 repo.gravar(fonte_id, lote, execucao_id, c)
+                ultimo_uso = time.monotonic()
             except Exception as e:  # um lote ruim não derruba a fonte
-                _desfazer(conn)
-                if conexao_perdida(conn):  # banco caiu: não adianta tentar os próximos lotes
+                _desfazer(atual)
+                if conexao_perdida(atual):  # banco caiu: não adianta tentar os próximos lotes
                     raise ErroDeFonte(f"Conexão com o banco perdida: {e}") from e
                 adaptador.registrar_erro(f"Lote {getattr(bruto, 'id_externo', '?')}: {e}")
         concluida = True
     except ErroDeFonte as e:
         mensagem = str(e)
-        _desfazer(conn)
+        _desfazer(atual)
     except Exception as e:
         log.exception("Falha na fonte %s", fonte_id)
         mensagem = f"{type(e).__name__}: {e}"
-        _desfazer(conn)
+        _desfazer(atual)
     finally:
         if proprio:
             cliente.fechar()
@@ -93,15 +124,18 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
         mensagem = f"{mensagem + ' | ' if mensagem else ''}{len(adaptador.erros)} aviso(s): {amostra}"
     if adaptador.avisos:  # só informação: não conta como erro, então não bloqueia a remoção de lotes
         mensagem = f"{mensagem + ' | ' if mensagem else ''}{'; '.join(adaptador.avisos)}"
-    nova = None
-    if conexao_perdida(conn):  # fecha a execução numa conexão nova, para não ficar "rodando" para sempre
-        concluida = False
-        mensagem = mensagem or "Conexão com o banco perdida durante a coleta."
-        nova = conectar()
-        repo = Repositorio(nova)
     try:
+        if conexao_perdida(atual):  # fecha a execução numa conexão nova, para não ficar "rodando" para sempre
+            concluida = False
+            mensagem = mensagem or "Conexão com o banco perdida durante a coleta."
+            nova = conectar()
+            abertas.append(nova)
+            repo = Repositorio(nova)
         status = repo.finalizar_execucao(execucao_id, fonte_id, c, ativos_antes, concluida, mensagem)
     finally:
-        if nova is not None:
-            nova.close()
+        for x in abertas:
+            try:
+                x.close()
+            except Exception:  # noqa: BLE001
+                pass
     return Resultado(fonte_id, status, c, time.monotonic() - inicio, mensagem)
