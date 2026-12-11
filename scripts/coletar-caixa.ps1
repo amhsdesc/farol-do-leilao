@@ -11,6 +11,18 @@ $env:FONTE_MAX_SEGUNDOS = "3600"
 $log = "$raiz\dados\coleta-caixa.log"
 "=== $(Get-Date -Format s) ===" >> $log
 & "$raiz\.venv\Scripts\python.exe" -m coletor coletar --tipo csv_caixa *>> $log
+# Passada extra para UFs com muita ficha sem detalhe (o teto de 600 s por UF levaria dias para zerar o RJ).
+# Liga com uma linha no .env, por exemplo:  FAROL_CAIXA_EXTRA=caixa-rj   (varias UFs separadas por espaco ou virgula).
+# Quando o detalhe estiver completo, apague a linha do .env.
+if (Test-Path "$raiz\.env") {
+    $extra = Select-String -Path "$raiz\.env" -Pattern "^FAROL_CAIXA_EXTRA=(.+)$" | Select-Object -First 1
+    if ($extra) {
+        $ids = $extra.Matches[0].Groups[1].Value.Trim() -split "[ ,]+" | Where-Object { $_ }
+        $env:CAIXA_DETALHE_SEGUNDOS = "2400"
+        $env:FONTE_MAX_SEGUNDOS = "5400"
+        & "$raiz\.venv\Scripts\python.exe" -m coletor coletar @ids *>> $log
+    }
+}
 # Superbid tambem por aqui, so se a pessoa escolheu na instalacao (FAROL_LOCAL_SUPERBID=1 no .env)
 if ((Test-Path "$raiz\.env") -and (Select-String -Path "$raiz\.env" -Pattern "^FAROL_LOCAL_SUPERBID=1" -Quiet)) {
     & "$raiz\.venv\Scripts\python.exe" -m coletor coletar superbid *>> $log

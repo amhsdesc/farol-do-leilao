@@ -19,6 +19,10 @@ Só funciona se o robô não for recusado nessa conexão. Teste com `.\scripts\t
 5. `.\scripts\agendar-caixa.ps1`
 6. No GitHub: Settings > Secrets and variables > Actions > Variables > `CAIXA_FORA_DO_GITHUB` = `1`.
 
+Detalhes atrasados: a coleta lê ~600 s de detalhes por UF por rodada. Para UFs com milhares de fichas sem detalhe (ex.: RJ),
+acrescente ao `.env` a linha `FAROL_CAIXA_EXTRA=caixa-rj`: depois das 27 UFs o script faz uma passada extra só nelas, com 40 min de detalhes.
+Apague a linha quando o detalhe estiver completo.
+
 Não registre essa máquina como "self-hosted runner": o repositório é público e qualquer pull request poderia rodar código nela.
 
 ## Pedido formal (enviar à Ouvidoria / canal de imóveis da Caixa)
