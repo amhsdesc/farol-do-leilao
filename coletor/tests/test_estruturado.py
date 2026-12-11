@@ -335,6 +335,19 @@ def test_biasi_lote_imovel_duas_pracas():
     assert r and r["uf"] == "SP" and r["cidade"] == "Mauá" and r["valor_praca2"] == 194835.05, motivo
 
 
+def test_biasi_endereco_novo_lotes_n_slug_mantem_id():
+    from pathlib import Path
+    from coletor.adaptadores.estruturado import ler_com_motivo
+    from coletor.registro import carregar
+    import re
+    base = Path(__file__).parent / "fixtures"
+    r, motivo = ler_com_motivo((base / "biasi_lote62735.html").read_text(encoding="utf-8"), "", "https://www.biasileiloes.com.br/lotes/62735/casa-em-vitoria-da-conquista-ba")
+    assert r and r["id_externo"] == "62735" and r["uf"] == "BA", motivo
+    fonte = carregar()["biasi-leiloes"]
+    for padrao in (fonte["padrao_link_lote"], fonte["expandir_eventos"]["padrao_lote"]):
+        assert re.search(padrao, "/lotes/65973/imovel-rural-em-itaquirai-ms") and re.search(padrao, "/sale/detail?id=62735")
+
+
 def test_itemleilao_cravo_central_brasilia():
     from pathlib import Path
     from coletor.adaptadores.estruturado import ler_com_motivo

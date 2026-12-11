@@ -201,7 +201,7 @@ def ler_com_motivo(html: str, texto: str = "", url: str = "") -> tuple[dict | ob
         return ler_sfrazao(html, url)
     if not lote and "__NUXT_DATA__" in html and "dadosLotes-" in html:
         return ler_leiloesjudiciais(html, url)
-    if not lote and "/sale/detail" in (url or "") and "cdn-biasi" in html and "Informações sobre o Lote" in html:
+    if not lote and re.search(r"/sale/detail|/lotes/\d+", url or "") and "cdn-biasi" in html and "Informações sobre o Lote" in html:
         return ler_biasi(html, url)
     if not lote and re.search(r"/item/\d+/detalhes", url or "") and "Voltar a Lista" in html:
         return ler_itemleilao(html, url)
@@ -1053,9 +1053,10 @@ def ler_biasi(html: str, url: str = "") -> tuple[dict | object | None, str]:
                     campos["valor_praca2"] = v2
                 campos["data_praca2"] = data_da("2º Leilão") or data_da("2° Leilão")
 
-    mid = re.search(r"[?&]id=(\d+)", url or "")
+    # sale/detail?id=N (antigo) e /lotes/N/slug (atual) usam o mesmo N: o id_externo e o histórico se mantêm
+    mid = re.search(r"[?&]id=(\d+)|/lotes/(\d+)", url or "")
     if mid:
-        campos["id_externo"] = mid.group(1)
+        campos["id_externo"] = mid.group(1) or mid.group(2)
     if imgs:
         campos["fotos"] = list(dict.fromkeys(imgs))[:20]
     return {k: v for k, v in campos.items() if v not in (None, "")}, ""
