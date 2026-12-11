@@ -15,7 +15,9 @@ PRESETS: dict[str, dict[str, Any]] = {
     "leilao_pro": {
         "assinatura": r"leilao\.pro|/leilao/lotes/|lote_id/\d+",
         "listagem": {
-            "caminho": "/leilao/lotes/imoveis",
+            # page_a = lotes abertos (page_c = encerrados); página além do fim volta vazia ou repetida e a leitura para sozinha
+            "caminho": "/leilao/lotes/imoveis?page_a={pagina}",
+            "paginas_max": 30,
             "item": ".card-vertical",
             "campos": {
                 "url": {"css": ".card-title a", "attr": "href"},
@@ -58,6 +60,8 @@ def fonte_do_preset(fonte: dict[str, Any], nome: str, url_inicio: str) -> dict[s
     nova["navegador"] = False
     nova["listagem"] = {
         "url": base + p["caminho"],
+        "pagina_inicial": 1,
+        "paginas_max": p.get("paginas_max", 30),
         "item": p["item"],
         "campos": p["campos"],
     }

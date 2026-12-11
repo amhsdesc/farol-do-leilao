@@ -3,11 +3,20 @@
 id: adriano-piovezan-fonte
 nome: Adriano Piovezan Fonte
 leiloeiro_individual: true
-site: https://Www.grupolance.com.br
+site: https://www.grupolance.com.br
 tipo: automatico
 uf: [GO, PR, SC, SP]
 inicio:
-  - https://Www.grupolance.com.br
-max_paginas_lista: 10
-max_lotes: 200
+  # 220 imóveis em 7 páginas de 32 (11/12/2026). Partindo só da home a leitura achava ~26 lotes.
+  - https://www.grupolance.com.br/imoveis?pagina=1
+  - https://www.grupolance.com.br/imoveis?pagina=2
+  - https://www.grupolance.com.br/imoveis?pagina=3
+  - https://www.grupolance.com.br/imoveis?pagina=4
+  - https://www.grupolance.com.br/imoveis?pagina=5
+  - https://www.grupolance.com.br/imoveis?pagina=6
+  - https://www.grupolance.com.br/imoveis?pagina=7
+  - https://www.grupolance.com.br/imoveis?pagina=8
+padrao_link_lote: '/imoveis/[^/?#]+/[^/?#]+-\d+$'
+max_paginas_lista: 8
+max_lotes: 320
 navegador: false
