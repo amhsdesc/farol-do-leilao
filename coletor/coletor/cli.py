@@ -68,7 +68,10 @@ def cmd_atualizar_busca(_):
 
 def cmd_coletar(a):
     fontes = registro.carregar()
-    if a.todas:
+    if a.locais:
+        # fontes que bloqueiam os servidores do GitHub: ficam com `coleta: local` no YAML e rodam na máquina local
+        alvo = [f for f in fontes.values() if f.get("ativa") and f.get("coleta") == "local"]
+    elif a.todas:
         alvo = [f for f in fontes.values() if f.get("ativa")]
     elif a.tipo:
         alvo = [f for f in fontes.values() if f.get("ativa") and f["tipo"] == a.tipo]
@@ -414,6 +417,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("coletar", help="coleta uma ou mais fontes")
     s.add_argument("ids", nargs="*")
     s.add_argument("--todas", action="store_true")
+    s.add_argument("--locais", action="store_true", help="só as fontes marcadas com `coleta: local` (bloqueiam o GitHub)")
     s.add_argument("--limite-minutos", type=int, default=0,
                    help="não inicia fonte nova depois desse prazo (0 = sem prazo)")
     s.add_argument("--tipo", help="só fontes deste tipo de adaptador")

@@ -33,3 +33,5 @@ campos:
   status: {json: status_da_venda}
   area_total: {json: "areas_total.value"}
   fotos: {json: foto_capa}
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local

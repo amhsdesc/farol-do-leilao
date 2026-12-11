@@ -48,3 +48,5 @@ campos:
   leiloeiro: {json: "saleInformation.salePartner.salePartnerDescription"}
   fotos: {json: "images[*].imageUrl"}
   desconto_banco_pct: {json: "financialInformation.discountRate"}
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local
