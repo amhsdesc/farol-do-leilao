@@ -39,7 +39,12 @@ jobs:
         if: inputs.reforcar
         run: |
           pip install -e .[navegador]
-          playwright install --with-deps chromium
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
+          for t in 1 2 3; do
+            playwright install --with-deps chromium && exit 0
+            echo "Instalação do navegador falhou (tentativa $t); aguardando 20 s"; sleep 20
+          done
+          exit 1
       - name: Verificar sites
         run: >
           python -m coletor catalogo verificar

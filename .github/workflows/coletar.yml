@@ -205,7 +205,16 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -e ".[navegador,listas]"
-      - run: playwright install --with-deps chromium
+      - name: Instalar o navegador (tenta de novo se o apt falhar)
+        # Em 11/12 um job de ~50 caiu porque packages.microsoft.com respondeu 403 no apt update. O repositório da
+        # Microsoft não é necessário para o Chromium, então sai da lista; e há até 3 tentativas.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
+          for t in 1 2 3; do
+            playwright install --with-deps chromium && exit 0
+            echo "Instalação do navegador falhou (tentativa $t); aguardando 20 s"; sleep 20
+          done
+          exit 1
       - name: Coletar ${{ matrix.grupo.nome }}
         # 75 min: o job para de iniciar fontes novas e termina limpo antes do limite de 90 do GitHub
         run: python -m coletor coletar --limite-minutos 75 ${{ matrix.grupo.fontes }}
