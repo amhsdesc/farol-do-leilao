@@ -23,7 +23,8 @@ permissions:
 
 jobs:
   verificar:
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 fixo: no ubuntu-latest novo (26.04) o 'playwright install --with-deps' falha
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
       run:

@@ -184,7 +184,8 @@ jobs:
   ia:
     needs: [migrar, preparar, estruturadas]
     if: ${{ !cancelled() && needs.migrar.result == 'success' && needs.preparar.result == 'success' }}
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 fixo: no ubuntu-latest novo (26.04) o 'playwright install --with-deps' falha por falta de pacotes de fontes
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
