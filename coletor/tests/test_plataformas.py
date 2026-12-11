@@ -9,7 +9,8 @@ def test_leilao_pro_sem_ia(cliente_para):
     fonte = {"id": "x", "nome": "X", "tipo": "automatico", "uf": ["MG"], "inicio": ["https://www.sitex.com.br"]}
     cli = cliente_para({
         "https://www.sitex.com.br": "leilaopro_lista.html",
-        "https://www.sitex.com.br/leilao/lotes/imoveis": "leilaopro_lista.html",
+        "https://www.sitex.com.br/leilao/lotes/imoveis?page_a=1": "leilaopro_lista.html",
+        "https://www.sitex.com.br/leilao/lotes/imoveis?page_a=2": "leilaopro_lista.html",  # site sem paginação repete a 1ª: para aqui
     })
     a = Automatico(fonte, cli)  # sem chave de IA: se tentasse usar a IA, falharia
     lotes = list(a.coletar())
@@ -43,3 +44,24 @@ def test_suaplataforma_api_sem_ia(cliente_para):
     assert n.id_externo == "9-10" and n.tipo == "terreno" and n.uf == "SP" and n.cidade == "Birigui"
     assert n.lance_minimo == Decimal("143500") and n.valor_avaliacao == Decimal("350000")
     assert n.url == "https://www.act.com.br/lote/terreno-34/10/" and n.data_praca2.month == 7
+
+
+def test_leilao_pro_le_todas_as_paginas_de_lotes_abertos(cliente_para):
+    """Rafael Coutinho: 152 lotes em 4 páginas (?page_a=N); o preset lia só a primeira (40)."""
+    def pagina(ids):
+        cards = "".join(
+            f'<div class="card-vertical"><div class="card-image"><img alt="Casa em Niterói - RJ"></div>'
+            f'<h5 class="card-title"><a href="/leilao/casa-{i}/lote_id/{i}">x</a></h5><span class="bid-value">R$ 100.000,00</span></div>'
+            for i in ids)
+        return f"<html><body>{cards}</body></html>".encode()
+    base = "https://www.sitey.lel.br"
+    cli = cliente_para({
+        base: pagina([1]),  # a home só serve para reconhecer a plataforma (lote_id/N)
+        base + "/leilao/lotes/imoveis?page_a=1": pagina(range(1, 41)),
+        base + "/leilao/lotes/imoveis?page_a=2": pagina(range(41, 81)),
+        base + "/leilao/lotes/imoveis?page_a=3": pagina(range(81, 90)),
+        base + "/leilao/lotes/imoveis?page_a=4": pagina([]),
+    })
+    fonte = {"id": "y", "nome": "Y", "tipo": "automatico", "uf": ["RJ"], "inicio": [base]}
+    lotes = list(Automatico(fonte, cli).coletar())
+    assert len(lotes) == 89 and lotes[-1].id_externo == "89"

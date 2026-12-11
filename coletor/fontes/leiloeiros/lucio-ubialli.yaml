@@ -8,6 +8,11 @@ tipo: automatico
 uf: [SC]
 inicio:
   - https://www.centralsuldeleiloes.com.br
-max_paginas_lista: 10
-max_lotes: 200
+  - https://www.centralsuldeleiloes.com.br/leilao
+# A regra genérica tomava a página do LEILÃO (/leilao/ID/slug) por lote e lia 0. Lote de verdade: /leilao/ID/lote/N/slug,
+# dentro de cada página de leilão (que entra na fila pelo padrao_link_lista).
+padrao_link_lote: '/leilao/\d+/lote/\d+/'
+padrao_link_lista: '/leilao/\d+/[^/?#]+$'
+max_paginas_lista: 60
+max_lotes: 500
 navegador: false
