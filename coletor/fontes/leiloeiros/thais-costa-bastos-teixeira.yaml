@@ -7,7 +7,13 @@ site: https://www.leiloesjudiciaismg.com.br
 tipo: automatico
 uf: [AC, MG, RO, SP]
 inicio:
-  - https://www.leiloesjudiciaismg.com.br
+  # A home mistura veículos e outros bens (lia só 29 lotes); a lista de imóveis tem 42 por página (4 páginas em 11/12/2026).
+  - https://www.leiloesjudiciaismg.com.br/imoveis?pagina=0
+  - https://www.leiloesjudiciaismg.com.br/imoveis?pagina=1
+  - https://www.leiloesjudiciaismg.com.br/imoveis?pagina=2
+  - https://www.leiloesjudiciaismg.com.br/imoveis?pagina=3
+  - https://www.leiloesjudiciaismg.com.br/imoveis?pagina=4
+padrao_link_lote: '/lote/\d+/\d+'
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false

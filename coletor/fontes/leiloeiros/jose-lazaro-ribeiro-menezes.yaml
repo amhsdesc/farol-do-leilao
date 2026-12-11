@@ -3,11 +3,12 @@
 id: jose-lazaro-ribeiro-menezes
 nome: José Lázaro Ribeiro Menezes
 leiloeiro_individual: true
-site: http://www.mercadoleiloes.com.br
+site: https://www.mercadoleiloes.leilao.br
 tipo: automatico
 uf: [RS]
 inicio:
-  - http://www.mercadoleiloes.com.br
+  - https://www.mercadoleiloes.leilao.br
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+# 2026-12-11: o leilão migrou de mercadoleiloes.com.br (agora só vitrine institucional) para a plataforma leilao.br.
