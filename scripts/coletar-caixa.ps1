@@ -27,6 +27,10 @@ if (Test-Path "$raiz\.env") {
 if ((Test-Path "$raiz\.env") -and (Select-String -Path "$raiz\.env" -Pattern "^FAROL_LOCAL_SUPERBID=1" -Quiet)) {
     & "$raiz\.venv\Scripts\python.exe" -m coletor coletar superbid *>> $log
 }
+# Fontes marcadas com "coleta: local" no YAML (o site bloqueia os servidores do GitHub): Sicoob, Santander e outras.
+# O GitHub as ignora; aqui rodam todas, com teto de 90 min para nao atrasar a Caixa da proxima rodada.
+& "$raiz\.venv\Scripts\python.exe" -m coletor coletar --locais --limite-minutos 90 *>> $log
+
 # Fontes que bloqueiam os servidores do GitHub mas respondem a esta conexao (ex.: Sicoob): linha no .env, por exemplo
 #   FAROL_LOCAL_FONTES=sicoob-imoveis      (ids separados por espaco ou virgula)
 if (Test-Path "$raiz\.env") {

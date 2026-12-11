@@ -28,3 +28,5 @@ campos:
   data_praca1: {json: auction_date}
   comitente: {json: "auctioneer.name"}
   fotos: {json: "images[0]"}
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local

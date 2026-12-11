@@ -8,3 +8,5 @@ uf: [DF]
 padrao_link_lote: '/item/\d+/detalhes'
 padrao_link_lista: '/leilao/\d+/lotes|/lotes/imovel'
 sem_query_lote: true
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local

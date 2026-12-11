@@ -5,3 +5,5 @@ nome: Mauricio Gomes Leiteiro
 leiloeiro_individual: true
 site: https://glleiloes.com.br
 uf: [SP]
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local

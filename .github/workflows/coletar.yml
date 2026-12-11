@@ -105,11 +105,15 @@ jobs:
                   return tipo_de(f"fontes/{h.group(1)}")
               return "automatico"  # na dúvida, vai para a fila que respeita o teto de IA
 
+          def so_local(arquivo):
+              # `coleta: local` no YAML: o site bloqueia os servidores do GitHub; scripts/coletar-caixa.ps1 coleta por lá
+              return re.search(r"^coleta:\s*local\s*$", open(arquivo, encoding="utf-8").read(), re.M) is not None
+
           def fontes_em(pasta):
               return [
                   (os.path.splitext(os.path.basename(f))[0], tipo_de(f))
                   for f in glob.glob(f"{pasta}/*.yaml")
-                  if not os.path.basename(f).startswith("_")
+                  if not os.path.basename(f).startswith("_") and not so_local(f)
               ]
 
           caixa = grupos_de([i for i, _ in fontes_em("fontes/caixa")], 1)

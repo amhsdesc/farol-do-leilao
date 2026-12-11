@@ -20,3 +20,5 @@ padrao_link_lote: '/imoveis/[^/?#]+/[^/?#]+-\d+$'
 max_paginas_lista: 8
 max_lotes: 320
 navegador: false
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local

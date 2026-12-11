@@ -10,3 +10,5 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+coleta: local
