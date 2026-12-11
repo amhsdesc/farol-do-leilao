@@ -11,4 +11,6 @@ inicio:
 # lista: agenda (IMÓVEIS) → eventos → lotes, por chamadas internas do site (ver adaptadores/descobertas.py)
 descoberta: leilaovip
 max_lotes: 800
+# ~730 lotes a ~8 s cada: o limite padrão de 20 min estourava todas as rodadas (erro 22 de 22)
+max_segundos: 3000
 navegador: false
