@@ -27,5 +27,14 @@ if (Test-Path "$raiz\.env") {
 if ((Test-Path "$raiz\.env") -and (Select-String -Path "$raiz\.env" -Pattern "^FAROL_LOCAL_SUPERBID=1" -Quiet)) {
     & "$raiz\.venv\Scripts\python.exe" -m coletor coletar superbid *>> $log
 }
+# Fontes que bloqueiam os servidores do GitHub mas respondem a esta conexao (ex.: Sicoob): linha no .env, por exemplo
+#   FAROL_LOCAL_FONTES=sicoob-imoveis      (ids separados por espaco ou virgula)
+if (Test-Path "$raiz\.env") {
+    $locais = Select-String -Path "$raiz\.env" -Pattern "^FAROL_LOCAL_FONTES=(.+)$" | Select-Object -First 1
+    if ($locais) {
+        $ids = $locais.Matches[0].Groups[1].Value.Trim() -split "[ ,]+" | Where-Object { $_ }
+        & "$raiz\.venv\Scripts\python.exe" -m coletor coletar @ids *>> $log
+    }
+}
 & "$raiz\.venv\Scripts\python.exe" -m coletor geocodificar --limite 300 *>> $log
 & "$raiz\.venv\Scripts\python.exe" -m coletor atualizar-busca *>> $log

@@ -13,6 +13,7 @@ Configuração:
       cabecalhos: {...}
       pagina_inicial: 1
       paginas_max: 100
+      passo: 10                         # só com {deslocamento} (offset): itens por página da API
     itens: "dados.lotes"                # caminho até a lista de lotes na resposta
     campos:
       id_externo: {json: id}
@@ -31,13 +32,18 @@ from .base import Adaptador, ErroDeFonte
 from .extracao import Extrator, caminho_json
 
 
-def _substituir(obj: Any, pagina: int) -> Any:
+def _substituir(obj: Any, pagina: int, deslocamento: int = 0) -> Any:
+    """{pagina} vira o número da página; {deslocamento} vira (página - inicial) x passo, para APIs que paginam por offset."""
     if isinstance(obj, str):
-        return int(pagina) if obj == "{pagina}" else obj.replace("{pagina}", str(pagina))
+        if obj == "{pagina}":
+            return int(pagina)
+        if obj == "{deslocamento}":
+            return int(deslocamento)
+        return obj.replace("{pagina}", str(pagina)).replace("{deslocamento}", str(deslocamento))
     if isinstance(obj, dict):
-        return {k: _substituir(v, pagina) for k, v in obj.items()}
+        return {k: _substituir(v, pagina, deslocamento) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [_substituir(v, pagina) for v in obj]
+        return [_substituir(v, pagina, deslocamento) for v in obj]
     return obj
 
 
@@ -64,15 +70,17 @@ class JsonApi(Adaptador):
         if not req.get("url"):
             raise ErroDeFonte("Informe requisicao.url no YAML.")
         inicio = int(req.get("pagina_inicial", 1))
-        paginado = "{pagina}" in json.dumps(req)
+        passo = int(req.get("passo", 0))
+        texto_req = json.dumps(req)
+        paginado = "{pagina}" in texto_req or "{deslocamento}" in texto_req
         vistos: set[str] = set()
         for pagina in range(inicio, inicio + (int(req.get("paginas_max", 100)) if paginado else 1)):
             try:
                 r = self.cliente.requisitar(
                     req.get("metodo", "GET").upper(),
-                    _substituir(req["url"], pagina),
-                    params=_substituir(req.get("params"), pagina),
-                    json=_substituir(req.get("corpo"), pagina),
+                    _substituir(req["url"], pagina, (pagina - inicio) * passo),
+                    params=_substituir(req.get("params"), pagina, (pagina - inicio) * passo),
+                    json=_substituir(req.get("corpo"), pagina, (pagina - inicio) * passo),
                     headers=req.get("cabecalhos"),
                 )
                 dados = r.json()
@@ -95,5 +103,8 @@ class JsonApi(Adaptador):
                     novos += 1
                     yield lote
             total = caminho_json(dados, self.fonte["total_paginas"]) if self.fonte.get("total_paginas") else None
+            if total is None and self.fonte.get("total_itens") and passo:
+                n_itens = caminho_json(dados, self.fonte["total_itens"])
+                total = -(-int(n_itens) // passo) if n_itens else None
             if novos == 0 or (total and pagina - inicio + 1 >= int(total)):
                 break

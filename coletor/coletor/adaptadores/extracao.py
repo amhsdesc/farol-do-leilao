@@ -24,14 +24,22 @@ from bs4 import BeautifulSoup, Tag
 
 
 def caminho_json(obj: Any, caminho: str) -> Any:
-    """'a.b[0].c' em dicts/listas. Devolve None se não existir."""
-    atual = obj
-    for parte in re.findall(r"[^.\[\]]+|\[\d+\]", caminho):
+    """'a.b[0].c' em dicts/listas. Devolve None se não existir. 'a[*].c' devolve a lista de 'c' de todos os itens de 'a'."""
+    return _percorrer(obj, re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]", caminho))
+
+
+def _percorrer(atual: Any, partes: list[str]) -> Any:
+    for i, parte in enumerate(partes):
         if atual is None:
             return None
+        if parte == "[*]":
+            if not isinstance(atual, list):
+                return None
+            valores = [_percorrer(x, partes[i + 1:]) for x in atual]
+            return [v for v in valores if v not in (None, "")]
         if parte.startswith("["):
-            i = int(parte[1:-1])
-            atual = atual[i] if isinstance(atual, list) and len(atual) > i else None
+            n = int(parte[1:-1])
+            atual = atual[n] if isinstance(atual, list) and len(atual) > n else None
         elif isinstance(atual, dict):
             atual = atual.get(parte)
         else:
