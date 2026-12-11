@@ -1,33 +1,50 @@
-# Outlet de imóveis do Santander (venda direta e leilões do banco). Sem IA:
-# a API REST do site responde 403 (fechada), então a lista vem do sitemap que o site publica para buscadores
-# (robots.txt só bloqueia /wp-admin/), com a data de modificação de cada imóvel; a página
-# de cada imóvel é lida por regra. Só imóvel novo ou modificado é relido (ver adaptadores/wordpress_rest.py).
+# Imóveis do Santander (venda direta e leilões do banco). Sem IA e sem navegador: API JSON que o próprio site novo usa
+# (o site antigo em WordPress saiu do ar; sitemap e robots.txt agora respondem 403).
+# Atenção: a API exige a chave pública (x-api-key) que o site entrega a todo visitante no JavaScript (main-*.js, objeto
+# de configuração de produção, campo API_KEY). Se o site trocar a chave, a fonte passa a dar 401/403: atualizar `cabecalhos`.
+# A API pagina por offset (10 por página; ignora `limit`). Uso autorizado pelo responsável do projeto em 11/12/2026.
 id: santander-imoveis
 nome: Santander Imóveis
 site: https://www.santanderimoveis.com.br
-tipo: wordpress_rest
+tipo: json_api
 comitente: Santander
 uf: todas
 intervalo_segundos: 1
 requisicao:
-  sitemap: https://www.santanderimoveis.com.br/sitemap_index.xml
-  sitemap_filtro: estate_property
-max_detalhes_por_execucao: 3000
-titulo_remove: " | Santander Imóveis"
-detalhe:
-  campos:
-    id_externo: {texto_regex: "Cód\\. ([\\d.]+)"}
-    tipo: {texto_regex: "Cód\\. [\\d.]+\\s+(\\w+)"}
-    endereco: {css: "p:-soup-contains('CEP:')", regex: "^(.*?)\\.? CEP"}
-    cidade: {css: "p:-soup-contains('CEP:')", regex: ", ([^,]+) - [A-Z]{2}\\.? CEP"}
-    uf: {css: "p:-soup-contains('CEP:')", regex: "- ([A-Z]{2})\\.? CEP"}
-    ocupacao: {texto_regex: "\\b(Desocupado|Ocupado)\\b"}
-    valor_avaliacao: {rotulo: "Valor avaliado"}
-    lance_minimo: {css: "strong.value", regex: "R\\$\\s*([\\d.,]+)"}
-    data_praca1: {texto_regex: "Data do leil[ãa]o:?\\s*(\\d{2}/\\d{2}/\\d{4}\\s*-\\s*\\d{2}:\\d{2})"}
-    matricula: {rotulo: "Matrícula(s)"}
-    cartorio: {rotulo: "RGI"}
-    area_terreno: {texto_regex: "([\\d.,]+)\\s*m² de área terreno"}
-    area_privativa: {texto_regex: "([\\d.,]+)\\s*m² de área construída"}
-    leiloeiro: {css: ".main-atendimento strong"}
-    descricao: {texto_regex: "Considerações importantes\\s*(.{20,1500}?)\\s*Condições de Pagamento"}
+  url: https://api.shi.santander.com.br/v1/real_estate_auctions/real_estate_properties
+  metodo: GET
+  params: {_offset: "{deslocamento}"}
+  cabecalhos: {x-api-key: "d9ffca1a-71af-48e4-bece-8bc852455cd7"}
+  pagina_inicial: 1
+  passo: 10
+  paginas_max: 400
+itens: content
+total_itens: pagination.totalElements
+url_lote: "https://www.santanderimoveis.com.br/details/{realEstatePropertyId}"
+campos:
+  id_externo: {json: dossierNumber}
+  titulo: {json: description, regex: "^(.{1,120})"}
+  descricao: {json: detailedDescription}
+  tipo: {json: "buildingType.buildingTypeDescription"}
+  modalidade: {json: "saleInformation.saleType.saleTypeDescription"}
+  status: {json: "propertyStatus.propertyStatusName"}
+  endereco: {json: "postalAddress.fullAddress"}
+  bairro: {json: "postalAddress.districtName"}
+  cidade: {json: "postalAddress.city.cityName"}
+  uf: {json: "postalAddress.state.stateCode"}
+  lat: {json: "coordinates.latitude"}
+  lon: {json: "coordinates.longitude"}
+  area_privativa: {json: "physicalCharacteristics.areaCharacteristics.privateArea"}
+  area_total: {json: "physicalCharacteristics.areaCharacteristics.totalArea"}
+  area_terreno: {json: "physicalCharacteristics.areaCharacteristics.landArea"}
+  quartos: {json: "physicalCharacteristics.quantityCharacteristics.bedroomCount"}
+  vagas: {json: "physicalCharacteristics.quantityCharacteristics.parkingSpaceCount"}
+  matricula: {json: registrationNumber}
+  cartorio: {json: generalRealEstateRegistry}
+  valor_avaliacao: {json: "financialInformation.marketValue.amount"}
+  lance_minimo: {json: "saleInformation.minimumSalePrice.amount"}
+  data_praca1: {json: "saleInformation.auctionStartDate"}
+  ocupacao: {json: "occupationStatus.occupationStatusName"}
+  leiloeiro: {json: "saleInformation.salePartner.salePartnerDescription"}
+  fotos: {json: "images[*].imageUrl"}
+  desconto_banco_pct: {json: "financialInformation.discountRate"}

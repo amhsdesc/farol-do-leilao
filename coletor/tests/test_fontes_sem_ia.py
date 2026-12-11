@@ -47,27 +47,6 @@ def test_seu_imovel_bb_post_html(cliente_para):
     assert b.lance_minimo == Decimal("127000.00") and b.modalidade == "venda_direta" and b.tipo == "comercial"
 
 
-def test_santander_wordpress_rest_sem_ia(cliente_para):
-    from coletor.adaptadores import WordpressRest
-    from coletor.registro import carregar
-    fonte = carregar()["santander-imoveis"]
-    link = "https://www.santanderimoveis.com.br/venda/imovel/casa-a-venda-na-rua-benjamim-constant-mongagua-sp-codigo-02-25830-santander-imoveis/"
-    indice = "<sitemapindex><sitemap><loc>https://www.santanderimoveis.com.br/estate_property-sitemap1.xml</loc></sitemap></sitemapindex>"
-    filho = f"<urlset><url><loc>{link}</loc><lastmod>2026-10-06T08:42:48+00:00</lastmod></url></urlset>"
-    cli = cliente_para({"https://www.santanderimoveis.com.br/sitemap_index.xml": indice,
-                        "https://www.santanderimoveis.com.br/estate_property-sitemap1.xml": filho,
-                        link: "santander_imovel.html"})
-    lotes = list(WordpressRest(fonte, cli).coletar())
-    assert len(lotes) == 1
-    l = normalizar(lotes[0], {"comitente": "Santander"})
-    assert l.id_externo == "02.25830" and l.tipo == "casa" and l.uf == "SP" and l.cidade == "Mongaguá"
-    assert l.valor_avaliacao == Decimal("248000.00") and l.lance_minimo == Decimal("28508.00")
-    assert l.ocupacao == "ocupado" and l.matricula == "12.520"
-    assert l.data_praca1.year == 2026 and l.data_praca1.month == 10 and l.data_praca1.hour == 11
-    assert l.area_terreno == Decimal("126") and l.area_privativa == Decimal("57")
-    assert "Biasi" in (l.leiloeiro or "") and "DESOCUPAÇÃO" in l.descricao
-
-
 def test_wordpress_rest_reaproveita_imovel_nao_modificado(conn):
     from coletor.adaptadores import WordpressRest
     ad = WordpressRest({"id": "x", "tipo": "wordpress_rest"}, None, conn=conn)

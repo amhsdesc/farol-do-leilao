@@ -86,3 +86,39 @@ def test_zuk_post_html(cliente_para):
     assert n.id_externo == "37613-234884" and n.tipo == "terreno" and n.uf == "MG" and n.cidade == "Itabirinha"
     assert n.lance_minimo == Decimal("112000.00") and n.data_praca1.day == 9 and n.data_praca1.hour == 11
     assert "Sicoob" in (n.comitente or "")
+
+
+def test_santander_api_nova_por_offset(cliente_para):
+    import httpx
+
+    from coletor.http import Cliente
+    fonte = carregar()["santander-imoveis"]
+    base = "https://api.shi.santander.com.br/v1/real_estate_auctions/real_estate_properties"
+    item = {"realEstatePropertyId": 7993, "dossierNumber": "02.05150", "description": "6 terrenos em Sorocaba", "detailedDescription": "DESOCUPADO. Débitos a cargo do arrematante.",
+            "buildingType": {"buildingTypeDescription": "Chácara Urbana"}, "propertyStatus": {"propertyStatusName": "ativo"},
+            "coordinates": {"latitude": "-23.5116044", "longitude": "-47.3428634"},
+            "postalAddress": {"fullAddress": "Rodovia Raposo Tavares, Km 106", "districtName": "ITANGUA", "city": {"cityName": "Sorocaba"}, "state": {"stateCode": "SP"}},
+            "physicalCharacteristics": {"areaCharacteristics": {"landArea": 126068.82, "privateArea": 0, "totalArea": 0}, "quantityCharacteristics": {}},
+            "registrationNumber": "54.822", "generalRealEstateRegistry": "2 CRI DE SOROCABA",
+            "financialInformation": {"marketValue": {"amount": 28056000}}, "occupationStatus": {"occupationStatusName": "desocupado"},
+            "saleInformation": {"minimumSalePrice": {"amount": 18300000}, "auctionStartDate": "2026-12-14T10:00:00",
+                                "saleType": {"saleTypeDescription": "Leilão Público"}, "salePartner": {"salePartnerDescription": "Taba Leiloes Ltda"}},
+            "images": [{"imageUrl": "https://shi.santander.com.br/properties/a.jpg"}, {"imageUrl": "https://shi.santander.com.br/properties/b.jpg"}]}
+    pedidos = []
+
+    def handler(req: httpx.Request):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        assert req.headers["x-api-key"]
+        off = int(req.url.params["_offset"])
+        pedidos.append(off)
+        itens = [dict(item, realEstatePropertyId=7993 + off + i, dossierNumber=f"02.{5150 + off + i}") for i in range(10 if off < 20 else 3)]
+        return httpx.Response(200, json={"content": itens, "pagination": {"_limit": 10, "_offset": off, "totalElements": 23}})
+
+    lotes = list(JsonApi(fonte, Cliente(intervalo=0, transport=httpx.MockTransport(handler))).coletar())
+    assert pedidos == [0, 10, 20] and len(lotes) == 23
+    n = normalizar(lotes[0], {})
+    assert n.id_externo == "02.5150" and n.url == "https://www.santanderimoveis.com.br/details/7993"
+    assert n.uf == "SP" and n.cidade == "Sorocaba" and n.ocupacao == "desocupado"
+    assert n.lance_minimo == Decimal("18300000") and n.valor_avaliacao == Decimal("28056000")
+    assert n.leiloeiro == "Taba Leiloes Ltda" and len(n.fotos) == 2

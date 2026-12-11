@@ -34,3 +34,13 @@ Uso a lista pública "Lista completa de imóveis", com robô identificado e no m
 Nossos servidores recebem erro 403. Vocês podem liberar esse acesso ou indicar o canal correto para integração?
 Obrigado,
 Farol do Leilão — contato.faroldoleilao@gmail.com
+
+## Outras fontes que só respondem da sua conexão (Sicoob)
+
+Algumas fontes bloqueiam os servidores do GitHub (datacenter) mas respondem normalmente da conexão de casa/escritório; hoje é o caso do Sicoob (`sicoob-imoveis`, 403 no GitHub). Para coletá-las por aqui junto com a Caixa, acrescente ao `.env` da pasta `farol-coleta` uma linha como:
+
+```
+FAROL_LOCAL_FONTES=sicoob-imoveis
+```
+
+(ids separados por espaço ou vírgula). O script `coletar-caixa.ps1` roda essas fontes depois da Caixa e antes de geocodificar.
