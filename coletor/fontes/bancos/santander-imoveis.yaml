@@ -1,55 +1,27 @@
-# Imóveis do Santander (venda direta e leilões do banco). Sem IA e sem navegador: API JSON que o próprio site novo usa
-# (o site antigo em WordPress saiu do ar; sitemap e robots.txt agora respondem 403).
-# Atenção: a API exige a chave pública (x-api-key) que o site entrega a todo visitante no JavaScript (main-*.js, objeto
-# de configuração de produção, campo API_KEY). Se o site trocar a chave, a fonte passa a dar 401/403: atualizar `cabecalhos`.
-# A API pagina por offset (10 por página; ignora `limit`). Uso autorizado pelo responsável do projeto em 11/12/2026.
+# Imóveis do Santander (venda direta e leilões do banco). A API e o site recusam robôs identificados (403, proteção da
+# Akamai; testado em 14/12/2026 com curl, com o nosso Chromium e com Origin/Referer): sem liberação do Santander,
+# a fonte entra pela planilha que o próprio site oferece ao visitante (botão "Exportar planilha").
+#
+# Como atualizar (a cada poucos dias):
+#   1. No Chrome, abra https://www.santanderimoveis.com.br, "Pesquisa por lista" e clique em "Exportar planilha".
+#   2. No PowerShell:  cd ...\farol-coleta\coletor ; python -m coletor coletar santander-imoveis --arquivo $env:USERPROFILE\Downloads\imoveis.xlsx
+# Precisa do openpyxl: pip install openpyxl. O Código da planilha é o mesmo `dossierNumber` da API do site; se o
+# Santander liberar o nosso robô, o histórico continua o mesmo (a configuração json_api está no histórico do git, PR #19/#25).
+# A planilha não traz o link de cada imóvel nem o valor de avaliação: o link aponta para a busca do site.
 id: santander-imoveis
 nome: Santander Imóveis
 site: https://www.santanderimoveis.com.br
-tipo: json_api
+tipo: planilha
 comitente: Santander
 uf: todas
-intervalo_segundos: 1
-requisicao:
-  url: https://api.shi.santander.com.br/v1/real_estate_auctions/real_estate_properties
-  metodo: GET
-  params: {_offset: "{deslocamento}"}
-  cabecalhos: {x-api-key: "d9ffca1a-71af-48e4-bece-8bc852455cd7"}
-  # A API recusa quem nao e navegador (403 ate para curl); abrimos a pagina publica num Chromium com o nosso
-  # User-Agent identificado e lemos a API de dentro dela. Se recusar de novo, a fonte falha e pedimos autorizacao.
-  abrir_pagina: https://www.santanderimoveis.com.br/
-  pagina_inicial: 1
-  passo: 10
-  paginas_max: 400
-itens: content
-total_itens: pagination.totalElements
-url_lote: "https://www.santanderimoveis.com.br/details/{realEstatePropertyId}"
-campos:
-  id_externo: {json: dossierNumber}
-  titulo: {json: description, regex: "^(.{1,120})"}
-  descricao: {json: detailedDescription}
-  tipo: {json: "buildingType.buildingTypeDescription"}
-  modalidade: {json: "saleInformation.saleType.saleTypeDescription"}
-  status: {json: "propertyStatus.propertyStatusName"}
-  endereco: {json: "postalAddress.fullAddress"}
-  bairro: {json: "postalAddress.districtName"}
-  cidade: {json: "postalAddress.city.cityName"}
-  uf: {json: "postalAddress.state.stateCode"}
-  lat: {json: "coordinates.latitude"}
-  lon: {json: "coordinates.longitude"}
-  area_privativa: {json: "physicalCharacteristics.areaCharacteristics.privateArea"}
-  area_total: {json: "physicalCharacteristics.areaCharacteristics.totalArea"}
-  area_terreno: {json: "physicalCharacteristics.areaCharacteristics.landArea"}
-  quartos: {json: "physicalCharacteristics.quantityCharacteristics.bedroomCount"}
-  vagas: {json: "physicalCharacteristics.quantityCharacteristics.parkingSpaceCount"}
-  matricula: {json: registrationNumber}
-  cartorio: {json: generalRealEstateRegistry}
-  valor_avaliacao: {json: "financialInformation.marketValue.amount"}
-  lance_minimo: {json: "saleInformation.minimumSalePrice.amount"}
-  data_praca1: {json: "saleInformation.auctionStartDate"}
-  ocupacao: {json: "occupationStatus.occupationStatusName"}
-  leiloeiro: {json: "saleInformation.salePartner.salePartnerDescription"}
-  fotos: {json: "images[*].imageUrl"}
-  desconto_banco_pct: {json: "financialInformation.discountRate"}
-# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
-coleta: local
+coleta: manual
+planilha:
+  campos:
+    id_externo: {col: Código}
+    matricula: {col: Matrícula}
+    endereco: {col: Logradouro}
+    descricao: {col: Logradouro}     # a planilha não traz descrição; o tipo (apto, casa, lote...) sai das palavras do endereço
+    area_texto: {col: Área}
+    lance_minimo: {col: Preço}
+    desconto_banco_pct: {col: Deságio}
+url_lote: "https://www.santanderimoveis.com.br/buscar-imoveis?aba=1"

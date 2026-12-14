@@ -88,34 +88,32 @@ def test_zuk_post_html(cliente_para):
     assert "Sicoob" in (n.comitente or "")
 
 
-def test_santander_api_nova_por_offset(cliente_para):
+def test_json_api_pagina_por_offset_e_le_de_dentro_do_navegador(cliente_para):
+    """API que pagina por offset (10 por página) e recusa quem não é navegador: `abrir_pagina` + `{deslocamento}`."""
     import httpx
 
     from coletor.http import Cliente
-    fonte = carregar()["santander-imoveis"]
-    base = "https://api.shi.santander.com.br/v1/real_estate_auctions/real_estate_properties"
-    item = {"realEstatePropertyId": 7993, "dossierNumber": "02.05150", "description": "6 terrenos em Sorocaba", "detailedDescription": "DESOCUPADO. Débitos a cargo do arrematante.",
-            "buildingType": {"buildingTypeDescription": "Chácara Urbana"}, "propertyStatus": {"propertyStatusName": "ativo"},
-            "coordinates": {"latitude": "-23.5116044", "longitude": "-47.3428634"},
-            "postalAddress": {"fullAddress": "Rodovia Raposo Tavares, Km 106", "districtName": "ITANGUA", "city": {"cityName": "Sorocaba"}, "state": {"stateCode": "SP"}},
-            "physicalCharacteristics": {"areaCharacteristics": {"landArea": 126068.82, "privateArea": 0, "totalArea": 0}, "quantityCharacteristics": {}},
-            "registrationNumber": "54.822", "generalRealEstateRegistry": "2 CRI DE SOROCABA",
-            "financialInformation": {"marketValue": {"amount": 28056000}}, "occupationStatus": {"occupationStatusName": "desocupado"},
-            "saleInformation": {"minimumSalePrice": {"amount": 18300000}, "auctionStartDate": "2026-12-14T10:00:00",
-                                "saleType": {"saleTypeDescription": "Leilão Público"}, "salePartner": {"salePartnerDescription": "Taba Leiloes Ltda"}},
-            "images": [{"imageUrl": "https://shi.santander.com.br/properties/a.jpg"}, {"imageUrl": "https://shi.santander.com.br/properties/b.jpg"}]}
+    fonte = {"id": "banco-exemplo", "nome": "Banco", "tipo": "json_api", "comitente": "Banco", "uf": "todas",
+             "requisicao": {"url": "https://api.banco.com.br/imoveis", "metodo": "GET", "params": {"_offset": "{deslocamento}"},
+                            "cabecalhos": {"x-api-key": "chave-publica"}, "abrir_pagina": "https://www.banco.com.br/",
+                            "pagina_inicial": 1, "passo": 10, "paginas_max": 400},
+             "itens": "content", "total_itens": "pagination.totalElements",
+             "url_lote": "https://www.banco.com.br/details/{id}",
+             "campos": {"id_externo": {"json": "dossie"}, "titulo": {"json": "descricao"}, "uf": {"json": "uf"},
+                        "cidade": {"json": "cidade"}, "lance_minimo": {"json": "preco.valor"},
+                        "fotos": {"json": "imagens[*].url"}}}
+    item = {"id": 7993, "dossie": "02.05150", "descricao": "6 terrenos em Sorocaba", "uf": "SP", "cidade": "Sorocaba",
+            "preco": {"valor": 18300000}, "imagens": [{"url": "https://banco/a.jpg"}, {"url": "https://banco/b.jpg"}]}
     pedidos = []
 
     def handler(req: httpx.Request):
         if req.url.path == "/robots.txt":
             return httpx.Response(404)
-        assert req.headers["x-api-key"]
+        assert req.headers["x-api-key"] == "chave-publica"
         off = int(req.url.params["_offset"])
         pedidos.append(off)
-        itens = [dict(item, realEstatePropertyId=7993 + off + i, dossierNumber=f"02.{5150 + off + i}") for i in range(10 if off < 20 else 3)]
-        return httpx.Response(200, json={"content": itens, "pagination": {"_limit": 10, "_offset": off, "totalElements": 23}})
-
-    assert fonte["requisicao"]["abrir_pagina"] == "https://www.santanderimoveis.com.br/"
+        itens = [dict(item, id=7993 + off + i, dossie=f"02.{5150 + off + i}") for i in range(10 if off < 20 else 3)]
+        return httpx.Response(200, json={"content": itens, "pagination": {"totalElements": 23}})
 
     class ClienteComNavegadorFalso(Cliente):
         """Troca o Chromium por chamadas HTTP simuladas, mas passa pelo mesmo caminho do adaptador."""
@@ -132,13 +130,11 @@ def test_santander_api_nova_por_offset(cliente_para):
 
     cliente = ClienteComNavegadorFalso(intervalo=0, transport=httpx.MockTransport(handler))
     lotes = list(JsonApi(fonte, cliente).coletar())
-    assert cliente.abertas == ["https://www.santanderimoveis.com.br/", "fechada"]
+    assert cliente.abertas == ["https://www.banco.com.br/", "fechada"]
     assert pedidos == [0, 10, 20] and len(lotes) == 23
     n = normalizar(lotes[0], {})
-    assert n.id_externo == "02.5150" and n.url == "https://www.santanderimoveis.com.br/details/7993"
-    assert n.uf == "SP" and n.cidade == "Sorocaba" and n.ocupacao == "desocupado"
-    assert n.lance_minimo == Decimal("18300000") and n.valor_avaliacao == Decimal("28056000")
-    assert n.leiloeiro == "Taba Leiloes Ltda" and len(n.fotos) == 2
+    assert n.id_externo == "02.5150" and n.url == "https://www.banco.com.br/details/7993"
+    assert n.uf == "SP" and n.cidade == "Sorocaba" and n.lance_minimo == Decimal("18300000") and len(n.fotos) == 2
 
 
 def test_hastapublica_le_a_api_json_do_site_sem_ia(cliente_para):

@@ -51,12 +51,22 @@ Em 11/12/2026 mais de 50 sites (Sicoob, Santander, Grupo Lance e vários leiloei
 
 Atenção: as que não têm leitor sem IA (fontes `automatico` que não casam com nenhum preset) precisam de `ANTHROPIC_API_KEY` no `.env` da pasta `farol-coleta`; sem a chave, aparecem como erro na lista, sem estragar nada. A chave é a mesma dos segredos do GitHub e fica só nesse arquivo.
 
-## Fontes que só respondem a um navegador (Santander, Sicoob)
+## Santander e Sicoob: sites que recusam robôs identificados
 
-As APIs dessas duas recusam (403) qualquer cliente que não seja um navegador, até o `curl`. Elas usam
-`requisicao.abrir_pagina` no YAML: o coletor abre a página pública num Chromium, com o nosso User-Agent
-identificado e respeitando o robots.txt, e lê a API de dentro dela, como o próprio site faz. Não há disfarce, e se o
-site recusar ou mostrar desafio a fonte simplesmente falha (nesse caso o caminho é pedir autorização ao site).
-No computador da coleta local é preciso ter o Chromium do Playwright: `python -m playwright install chromium`
-(dentro do ambiente do coletor).
+Em 14/12/2026 testamos, do computador da coleta local, três formas de ler as APIs do Santander e do Sicoob: com o nosso
+cliente HTTP, com `curl` puro e com um Chromium (Playwright) com o nosso User-Agent identificado. Todas recusam
+(403 ou `net::ERR_FAILED`; no Santander, a própria página inicial devolve "Access Denied" da Akamai). Só um navegador
+que se apresenta como um Chrome comum passa, e o Farol não se disfarça: a regra 4 do projeto é coletar identificado.
+O caminho definitivo é pedir ao Santander e ao Sicoob que liberem o nosso robô (`FarolDoLeilaoBot`) ou indiquem uma lista oficial.
 
+- **Santander:** entra pela planilha que o próprio site oferece ao visitante (botão "Exportar planilha"), fonte
+  `tipo: planilha` com `coleta: manual` (nenhuma coleta automática a roda). Para atualizar, baixe a planilha e rode,
+  em `farol-coleta\coletor`: `python -m coletor coletar santander-imoveis --arquivo $env:USERPROFILE\Downloads\imoveis.xlsx`
+  (precisa de `pip install openpyxl`). O código da planilha é o `dossierNumber` da API, então o histórico não se perde se um dia
+  a API for liberada. A planilha não traz o link do imóvel nem o valor de avaliação.
+- **Sicoob:** continua com `requisicao.abrir_pagina` (lê a API de dentro de um Chromium identificado). Hoje falha e volta
+  "parcial", sem apagar nenhum lote; funciona se o Sicoob liberar o robô.
+
+A opção `abrir_pagina` do `json_api` fica disponível para sites que aceitem um navegador identificado: o coletor abre a
+página pública num Chromium, com o nosso User-Agent, respeitando o robots.txt, e lê a API de dentro dela
+(`python -m playwright install chromium`).

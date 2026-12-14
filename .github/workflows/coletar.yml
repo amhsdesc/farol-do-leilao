@@ -107,7 +107,7 @@ jobs:
 
           def so_local(arquivo):
               # `coleta: local` no YAML: o site bloqueia os servidores do GitHub; scripts/coletar-caixa.ps1 coleta por lá
-              return re.search(r"^coleta:\s*local\s*$", open(arquivo, encoding="utf-8").read(), re.M) is not None
+              return re.search(r"^coleta:\s*(local|manual)\s*$", open(arquivo, encoding="utf-8").read(), re.M) is not None
 
           def fontes_em(pasta):
               return [
