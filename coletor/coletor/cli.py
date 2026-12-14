@@ -72,14 +72,19 @@ def cmd_coletar(a):
         # fontes que bloqueiam os servidores do GitHub: ficam com `coleta: local` no YAML e rodam na máquina local
         alvo = [f for f in fontes.values() if f.get("ativa") and f.get("coleta") == "local"]
     elif a.todas:
-        alvo = [f for f in fontes.values() if f.get("ativa")]
+        # `coleta: manual` (planilha baixada à mão) só roda quando alguém informa o arquivo, por id
+        alvo = [f for f in fontes.values() if f.get("ativa") and f.get("coleta") != "manual"]
     elif a.tipo:
-        alvo = [f for f in fontes.values() if f.get("ativa") and f["tipo"] == a.tipo]
+        alvo = [f for f in fontes.values() if f.get("ativa") and f["tipo"] == a.tipo and f.get("coleta") != "manual"]
     else:
         faltando = [i for i in a.ids if i not in fontes]
         if faltando or not a.ids:
             sys.exit(f"Fonte(s) desconhecida(s): {', '.join(faltando) or '(nenhuma informada)'}. Veja: python -m coletor fontes")
         alvo = [fontes[i] for i in a.ids]
+    if a.arquivo:
+        if len(alvo) != 1:
+            sys.exit("--arquivo vale para uma fonte só: python -m coletor coletar ID --arquivo CAMINHO")
+        alvo[0] = {**alvo[0], "arquivo": a.arquivo}
     prazo = time.monotonic() + a.limite_minutos * 60 if a.limite_minutos else None
     with conectar() as conn:
         migrar(conn)
@@ -421,6 +426,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--limite-minutos", type=int, default=0,
                    help="não inicia fonte nova depois desse prazo (0 = sem prazo)")
     s.add_argument("--tipo", help="só fontes deste tipo de adaptador")
+    s.add_argument("--arquivo", help="planilha (xlsx/csv) baixada à mão, para fontes `tipo: planilha`")
     s.set_defaults(f=cmd_coletar)
     s = sub.add_parser("inspecionar", help="analisa um site para decidir como coletar")
     s.add_argument("url")
