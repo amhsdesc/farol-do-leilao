@@ -14,6 +14,8 @@ Configuração:
       pagina_inicial: 1
       paginas_max: 100
       passo: 10                         # só com {deslocamento} (offset): itens por página da API
+      inertia: https://www.site.com.br/lista   # sites Laravel/Inertia: lê a versão na página e pede a lista em JSON
+                                        # (cabeçalhos X-Inertia); a lista fica em props.<...>, use em `itens`
       abrir_pagina: https://www.site.com.br/   # só para APIs que recusam quem não é navegador: abre essa
                                         # página num Chromium (User-Agent identificado) e faz as chamadas de dentro dela
     itens: "dados.lotes"                # caminho até a lista de lotes na resposta
@@ -25,6 +27,7 @@ Configuração:
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 from typing import Any, Iterator
@@ -77,6 +80,8 @@ class JsonApi(Adaptador):
         paginado = "{pagina}" in texto_req or "{deslocamento}" in texto_req
         vistos: set[str] = set()
         via_navegador = bool(req.get("abrir_pagina"))
+        if req.get("inertia"):
+            req = {**req, "cabecalhos": {**(req.get("cabecalhos") or {}), **self._cabecalhos_inertia(req["inertia"])}}
         try:
             if via_navegador:
                 self.cliente.abrir_sessao_navegador(req["abrir_pagina"])
@@ -84,6 +89,21 @@ class JsonApi(Adaptador):
         finally:
             if via_navegador:
                 self.cliente.fechar_sessao_navegador()
+
+    def _cabecalhos_inertia(self, url: str) -> dict[str, str]:
+        """Sites Inertia (Laravel + Vue) entregam a lista em JSON a quem manda X-Inertia e a versão do site, que vem no
+        atributo data-page da página normal."""
+        r = self.cliente.requisitar("GET", url)
+        m = re.search(r'data-page="([^"]+)"', r.text)
+        versao = None
+        if m:
+            try:
+                versao = json.loads(html.unescape(m.group(1))).get("version")
+            except ValueError:
+                versao = None
+        if not versao:
+            raise ErroDeFonte(f"Página {url} sem data-page do Inertia: o site mudou?")
+        return {"X-Inertia": "true", "X-Inertia-Version": str(versao), "X-Requested-With": "XMLHttpRequest"}
 
     def _paginas(self, req, inicio, passo, paginado, vistos, via_navegador) -> Iterator[LoteBruto]:
         for pagina in range(inicio, inicio + (int(req.get("paginas_max", 100)) if paginado else 1)):

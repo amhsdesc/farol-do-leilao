@@ -24,8 +24,9 @@ from bs4 import BeautifulSoup, Tag
 
 
 def caminho_json(obj: Any, caminho: str) -> Any:
-    """'a.b[0].c' em dicts/listas. Devolve None se não existir. 'a[*].c' devolve a lista de 'c' de todos os itens de 'a'."""
-    return _percorrer(obj, re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]", caminho))
+    """'a.b[0].c' em dicts/listas. Devolve None se não existir. 'a[*].c' devolve a lista de 'c' de todos os itens de 'a'.
+    'a[status=1].c' pega o primeiro item de 'a' cujo campo 'status' vale 1."""
+    return _percorrer(obj, re.findall(r"[^.\[\]]+|\[\d+\]|\[\*\]|\[\w+=[^\]]*\]", caminho))
 
 
 def _percorrer(atual: Any, partes: list[str]) -> Any:
@@ -37,7 +38,10 @@ def _percorrer(atual: Any, partes: list[str]) -> Any:
                 return None
             valores = [_percorrer(x, partes[i + 1:]) for x in atual]
             return [v for v in valores if v not in (None, "")]
-        if parte.startswith("["):
+        if re.fullmatch(r"\[\w+=[^\]]*\]", parte):
+            campo, _, valor = parte[1:-1].partition("=")
+            atual = next((x for x in atual if isinstance(x, dict) and str(x.get(campo)) == valor), None) if isinstance(atual, list) else None
+        elif parte.startswith("["):
             n = int(parte[1:-1])
             atual = atual[n] if isinstance(atual, list) and len(atual) > n else None
         elif isinstance(atual, dict):

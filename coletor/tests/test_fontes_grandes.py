@@ -155,3 +155,43 @@ def test_hastapublica_le_a_api_json_do_site_sem_ia(cliente_para):
     assert n.uf == "SP" and n.cidade == "São Paulo" and n.lance_minimo == Decimal("530000")
     assert n.leiloeiro == "Silvia de Castro Marques" and n.comitente == "Empresarial"
 
+
+
+def test_globo_leiloes_le_a_lista_inertia_sem_ia_e_ignora_as_linhas_da_caixa():
+    import html as _html
+    import json as _json
+
+    import httpx
+
+    from .conftest import ClienteDeTeste
+
+    fonte = carregar()["loemi-goncalves-santana"]
+    assert fonte["tipo"] == "json_api"
+    lote = {"id": 3796, "url": "https://balbinoleiloes.com.br/leiloes/lote-1-mt-gleba-mimoso/1679", "uf": "MT", "city": "Santo Antônio do Leverger",
+            "neighborhood": None, "avaliation": "2.467.927,74", "full_title": "Lote 1 - MT - Santo Antônio do Leverger | Gleba - Mimoso - 98,91 ha",
+            "subcategory": {"name": "Gleba"}, "partner": {"company": {"name": "TJMT"}, "type": {"name": "Alienação particular"}},
+            "values": [{"status": 2, "price": "1.233.963,87", "end": "2026-10-28T19:00:00.000000Z"},
+                       {"status": 1, "price": "999.000,00", "end": "2026-12-30T19:00:00.000000Z"}]}
+    caixa = ["8444427335745", "SP", "BAURU", "PARQUE INDUSTRIAL MANCHESTER", "RUA X, N. SN", "86.579,58", "180.000,00"]
+    paginas = {"1": {"data": [lote, caixa], "last_page": 211}, "2": {"data": [caixa], "last_page": 211}}
+    vistos: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url).endswith("/robots.txt"):
+            return httpx.Response(404)
+        if req.headers.get("x-inertia") != "true":  # página normal: traz a versão do site no data-page
+            pagina = _html.escape(_json.dumps({"component": "Lots/List/Index", "version": "v123"}))
+            return httpx.Response(200, text=f'<html><body><div id="app" data-page="{pagina}"></div></body></html>')
+        assert req.headers["x-inertia-version"] == "v123"
+        n = req.url.params["page"]
+        vistos.append(n)
+        return httpx.Response(200, json={"props": {"initialLots": paginas[n]}})
+
+    cli = ClienteDeTeste(intervalo=0, transport=httpx.MockTransport(handler))
+    lotes = list(JsonApi(fonte, cli).coletar())
+    assert [l.id_externo for l in lotes] == ["3796"] and vistos == ["1", "2"]  # parou na página sem lote novo
+    n = normalizar(lotes[0], {})
+    assert n.url.startswith("https://balbinoleiloes.com.br/") and n.uf == "MT" and n.cidade == "Santo Antônio do Leverger"
+    assert n.tipo == "rural"  # vem do nome da subcategoria (Gleba)
+    assert n.valor_avaliacao == Decimal("2467927.74") and n.lance_minimo == Decimal("999000.00")  # lance = praça em andamento
+    assert n.comitente == "Tribunal de Justiça de Mato Grosso"  # TJMT, padronizado pela normalização
