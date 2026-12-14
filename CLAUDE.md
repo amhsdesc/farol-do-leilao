@@ -58,6 +58,7 @@ docs/              Guias: como adicionar fonte, arquitetura.
 5. **Sem dados pessoais:** não guardar nome/CPF de executados nem contatos de anunciantes. Só o imóvel.
 6. **Proteção contra coletor quebrado:** um lote só vira `removido` se a execução terminou `ok` e leu
    pelo menos 50% dos lotes ativos anteriores daquela fonte.
+   Exceção: mesmo numa leitura parcial, vira `removido` o lote que não aparece há 3 dias e cuja última praça passou há mais de 7 dias.
 7. **Só fontes primárias:** leiloeiro oficial validado (junta comercial/tribunal), banco/órgão vendedor, ou
    plataforma que publica leilões de leiloeiros oficiais. Agregadores concorrentes nunca são fonte.
 8. **Comitente ≠ fonte:** o comitente é quem vende (Caixa, Santander...); a fonte é onde coletamos. Um banco vende

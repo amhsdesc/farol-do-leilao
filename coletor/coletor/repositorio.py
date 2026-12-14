@@ -26,6 +26,10 @@ CAMPOS_IMOVEL = [
     "area_total", "area_terreno", "quartos", "vagas", "matricula", "cartorio",
 ]
 PROPORCAO_MINIMA_PARA_REMOVER = 0.5
+# Lote que sumiu da fonte há DIAS_SEM_VER dias e cuja última praça já passou há DIAS_PRACA_VENCIDA dias está encerrado,
+# mesmo quando a leitura foi parcial (a regra dos 50% protege contra coletor quebrado, mas deixava lote vencido "ativo" para sempre).
+DIAS_SEM_VER = 3
+DIAS_PRACA_VENCIDA = 7
 
 
 def _json_padrao(v: Any) -> Any:
@@ -160,26 +164,22 @@ class Repositorio:
                     """,
                     (fonte_id, list(c.vistos)),
                 )
-                for r in cur.fetchall():
-                    cur.execute("update lote set status = 'removido' where id = %s", (r["id"],))
-                    cur.execute(
-                        """insert into leitura (lote_id, execucao_id, evento, hash_conteudo, status, snapshot)
-                           values (%s, %s, 'removido', %s, 'removido', '{}'::jsonb)""",
-                        (r["id"], execucao_id, r["hash_conteudo"]),
-                    )
-                    c.removidos += 1
-                    # só avisa "imóvel indisponível" se não sobrou nenhum outro lote ativo dessa ficha
-                    if r["imovel_id"] is not None:
-                        cur.execute(
-                            "select 1 from lote where imovel_id = %s and status in ('ativo','suspenso') limit 1",
-                            (r["imovel_id"],),
-                        )
-                        if cur.fetchone() is None and self._tem_alerta_ativo(cur, r["imovel_id"]):
-                            cur.execute(
-                                """insert into evento_alerta (imovel_id, lote_id, tipo, valor_anterior, valor_novo)
-                                   values (%s, %s, 'indisponivel', 'ativo', 'removido')""",
-                                (r["imovel_id"], r["id"]),
-                            )
+                self._remover(cur, cur.fetchall(), execucao_id, c)
+            elif concluida:
+                # leitura parcial: só encerra o que já venceu e não aparece mais (ver DIAS_SEM_VER)
+                cur.execute(
+                    """
+                    select id, hash_conteudo, imovel_id from lote
+                    where fonte_id = %s and status in ('ativo','suspenso') and not (id = any(%s))
+                      and ultimo_visto_em < now() - make_interval(days => %s)
+                      and coalesce(data_praca2, data_praca1) < now() - make_interval(days => %s)
+                    """,
+                    (fonte_id, list(c.vistos), DIAS_SEM_VER, DIAS_PRACA_VENCIDA),
+                )
+                vencidos = cur.fetchall()
+                self._remover(cur, vencidos, execucao_id, c)
+                if vencidos:
+                    mensagem = ((mensagem or "") + f" {len(vencidos)} lote(s) encerrado(s): sumiram da fonte e a praça já passou.").strip()
             cur.execute(
                 """
                 update execucao_coleta set finalizada_em = now(), status = %s, lotes_lidos = %s,
@@ -190,6 +190,29 @@ class Repositorio:
             )
         self.conn.commit()
         return status
+
+    def _remover(self, cur, linhas, execucao_id: int, c: Contadores) -> None:
+        """Marca lotes como removidos (o histórico fica: cada remoção vira uma linha em `leitura`)."""
+        for r in linhas:
+            cur.execute("update lote set status = 'removido' where id = %s", (r["id"],))
+            cur.execute(
+                """insert into leitura (lote_id, execucao_id, evento, hash_conteudo, status, snapshot)
+                   values (%s, %s, 'removido', %s, 'removido', '{}'::jsonb)""",
+                (r["id"], execucao_id, r["hash_conteudo"]),
+            )
+            c.removidos += 1
+            # só avisa "imóvel indisponível" se não sobrou nenhum outro lote ativo dessa ficha
+            if r["imovel_id"] is not None:
+                cur.execute(
+                    "select 1 from lote where imovel_id = %s and status in ('ativo','suspenso') limit 1",
+                    (r["imovel_id"],),
+                )
+                if cur.fetchone() is None and self._tem_alerta_ativo(cur, r["imovel_id"]):
+                    cur.execute(
+                        """insert into evento_alerta (imovel_id, lote_id, tipo, valor_anterior, valor_novo)
+                           values (%s, %s, 'indisponivel', 'ativo', 'removido')""",
+                        (r["imovel_id"], r["id"]),
+                    )
 
     # ------------------------------------------------------------ imóvel
 

@@ -133,6 +133,32 @@ def test_coletor_quebrado_nao_apaga_nada(conn, cliente_para):
     assert _um(conn, "select count(*) n from lote where status = 'ativo'")["n"] == 4
 
 
+def test_leitura_parcial_encerra_so_lote_vencido_e_sumido(conn, cliente_para):
+    go = "Lista_imoveis_GO.csv"
+    executar(FONTE_CAIXA, conn, cliente_para({CAIXA.format("DF"): "Lista_imoveis_DF.csv", CAIXA.format("GO"): go}))
+    with conn.cursor() as cur:
+        # 1444400000001: sumiu há 10 dias e a praça passou há 20 -> encerra
+        cur.execute("""update lote set ultimo_visto_em = now() - interval '10 days',
+                       data_praca1 = now() - interval '20 days', data_praca2 = null where id_externo = '1444400000001'""")
+        # 1444400000002: sumiu há 10 dias, mas a praça ainda não chegou -> continua ativo
+        cur.execute("""update lote set ultimo_visto_em = now() - interval '10 days',
+                       data_praca1 = now() + interval '20 days', data_praca2 = null where id_externo = '1444400000002'""")
+        # 1444400000003: praça vencida, mas visto ontem -> continua ativo
+        cur.execute("""update lote set ultimo_visto_em = now() - interval '1 day',
+                       data_praca1 = now() - interval '20 days', data_praca2 = null where id_externo = '1444400000003'""")
+    conn.commit()
+    # leitura parcial: só 1 de 4 lotes foi lido (regra dos 50% impede a remoção geral)
+    df = _csv_df(linhas_remover=("1444400000001", "1444400000002", "1444400000003"))
+    r = executar(FONTE_CAIXA, conn, cliente_para({CAIXA.format("DF"): df, CAIXA.format("GO"): go}))
+    assert r.status == "parcial" and r.contadores.removidos == 1
+    assert _um(conn, "select status from lote where id_externo = '1444400000001'")["status"] == "removido"
+    assert _um(conn, "select status from lote where id_externo = '1444400000002'")["status"] == "ativo"
+    assert _um(conn, "select status from lote where id_externo = '1444400000003'")["status"] == "ativo"
+    # o histórico fica: a remoção é uma leitura nova
+    assert _um(conn, """select count(*) n from leitura le join lote l on l.id = le.lote_id
+                        where l.id_externo = '1444400000001' and le.evento = 'removido'""")["n"] == 1
+
+
 def test_historico_nao_repete_campos_pesados(conn, cliente_para):
     from coletor.repositorio import enxugar
 
