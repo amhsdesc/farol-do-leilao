@@ -1,16 +1,38 @@
-# Criado pelo catálogo (2026-09-30). Validação: validado por FENALEI.
-# Tipo automático (IA). Se o volume passar de ~50 lotes, rode `inspecionar` e troque por json_api/seletores.
+# Globo Leilões (Loemí Gonçalves Santana). A lista de imóveis é montada por JavaScript (Laravel + Inertia): a leitura por IA
+# achava só uns 10 lotes. O site entrega a lista em JSON (10 por página, 70+ páginas de lotes com os dados dos parceiros:
+# TJMT, PGFN/Comprei, Bomvalor...) a quem manda o cabeçalho X-Inertia com a versão do site, que o adaptador lê da própria página.
+# Depois dos lotes dos parceiros, a lista traz linhas em formato de tabela (venda direta da Caixa, que já coletamos direto
+# na fonte): essas não têm "id" e são ignoradas; a leitura para na primeira página sem lote novo.
+# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
 id: loemi-goncalves-santana
-nome: Loemí Gonçalves Santana
+nome: Loemí Gonçalves Santana
 leiloeiro_individual: true
 site: https://www.globoleiloes.com.br
-tipo: automatico
+tipo: json_api
 uf: [GO, MG, MS, MT, PA, RO, SP]
-inicio:
-  - https://www.globoleiloes.com.br
-  - https://globoleiloes.com.br/leiloes-de-imoveis
-max_paginas_lista: 10
-max_lotes: 200
-navegador: false
-# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+requisicao:
+  url: https://globoleiloes.com.br/leiloes-de-imoveis
+  inertia: https://globoleiloes.com.br/leiloes-de-imoveis
+  metodo: GET
+  params: {type: properties, page: "{pagina}"}
+  pagina_inicial: 1
+  paginas_max: 120
+itens: props.initialLots.data
+total_paginas: props.initialLots.last_page
+campos:
+  id_externo: {json: id}
+  url: {json: url}
+  titulo: {json: full_title}
+  tipo: {json: "subcategory.name"}
+  cidade: {json: city}
+  uf: {json: uf}
+  bairro: {json: neighborhood}
+  valor_avaliacao: {json: avaliation}
+  lance_minimo: {json: "values[status=1].price"}
+  valor_praca1: {json: "values[0].price"}
+  data_praca1: {json: "values[0].end"}
+  valor_praca2: {json: "values[1].price"}
+  data_praca2: {json: "values[1].end"}
+  modalidade: {json: "partner.type.name"}
+  comitente: {json: "partner.company.name"}
 coleta: local
