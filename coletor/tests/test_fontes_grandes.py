@@ -139,3 +139,23 @@ def test_santander_api_nova_por_offset(cliente_para):
     assert n.uf == "SP" and n.cidade == "Sorocaba" and n.ocupacao == "desocupado"
     assert n.lance_minimo == Decimal("18300000") and n.valor_avaliacao == Decimal("28056000")
     assert n.leiloeiro == "Taba Leiloes Ltda" and len(n.fotos) == 2
+
+
+def test_hastapublica_le_a_api_json_do_site_sem_ia(cliente_para):
+    fonte = carregar()["euclides-maraschi-junior"]
+    assert fonte["tipo"] == "json_api"
+    item = {"id": 104072, "titulo": "Imóvel comercial área construída 124,24m² - Pirituba - São Paulo/SP", "cidade": "São Paulo",
+            "sigla": "SP", "status_efetivo": "disponivel", "dt_referencia": "2026-12-14T17:00:00.000Z",
+            "valor_inicial": 530000, "valor_avaliacao": 530000, "comitente": "EMPRESARIAL",
+            "leiloeiro_responsavel": "Silvia de Castro Marques",
+            "link": "/lote/104072/imovel-comercial-area-construida-124-24m-pirituba-sao-paulo-sp"}
+    outro = dict(item, id=104073, link="/lote/104073/terreno-x", titulo="Terreno 300m² - Porto Feliz/SP", cidade="Porto Feliz")
+    cli = cliente_para({"https://www.hastapublica.com.br/api/busca": {"success": True, "data": [item, outro],
+                                                                       "meta": {"page": 1, "totalPages": 1, "total": 2}}})
+    lotes = list(JsonApi(fonte, cli).coletar())
+    assert [l.id_externo for l in lotes] == ["104072", "104073"]
+    n = normalizar(lotes[0], {})
+    assert n.url == "https://www.hastapublica.com.br/lote/104072/imovel-comercial-area-construida-124-24m-pirituba-sao-paulo-sp"
+    assert n.uf == "SP" and n.cidade == "São Paulo" and n.lance_minimo == Decimal("530000")
+    assert n.leiloeiro == "Silvia de Castro Marques" and n.comitente == "Empresarial"
+

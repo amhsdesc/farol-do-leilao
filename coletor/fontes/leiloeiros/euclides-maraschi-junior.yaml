@@ -1,13 +1,28 @@
-# Criado pelo catálogo (2026-09-30). Validação: validado por Junta Comercial (fonte oficial).
-# Tipo automático (IA). Se o volume passar de ~50 lotes, rode `inspecionar` e troque por json_api/seletores.
+# HastaPública: a lista de imóveis é montada por JavaScript (a página inicial não traz nenhum link de lote no HTML),
+# então a leitura por IA lia 0 lotes. O site pagina por uma API JSON própria, a mesma que a tela usa:
+# /api/busca?chip=imoveis&page=N (12 por página; meta.totalPages). Sem IA e sem navegador.
 id: euclides-maraschi-junior
-nome: Euclides Maraschi Junior
+nome: Euclides Maraschi Junior
 leiloeiro_individual: true
 site: https://www.hastapublica.com.br
-tipo: automatico
+tipo: json_api
 uf: [SP]
-inicio:
-  - https://www.hastapublica.com.br
-max_paginas_lista: 10
-max_lotes: 200
-navegador: false
+requisicao:
+  url: https://www.hastapublica.com.br/api/busca
+  metodo: GET
+  params: {chip: imoveis, page: "{pagina}"}
+  pagina_inicial: 1
+  paginas_max: 60
+itens: data
+total_paginas: meta.totalPages
+url_lote: "https://www.hastapublica.com.br{link}"
+campos:
+  id_externo: {json: id}
+  titulo: {json: titulo}
+  cidade: {json: cidade}
+  uf: {json: sigla}
+  valor_avaliacao: {json: valor_avaliacao}
+  lance_minimo: {json: valor_inicial}
+  data_praca1: {json: dt_referencia}
+  comitente: {json: comitente}
+  leiloeiro: {json: leiloeiro_responsavel}
