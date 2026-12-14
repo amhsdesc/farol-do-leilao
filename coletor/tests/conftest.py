@@ -29,10 +29,23 @@ def transporte(mapa: dict[str, str | bytes | dict]) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+class ClienteDeTeste(Cliente):
+    """Nos testes o Chromium é trocado por chamadas HTTP simuladas (fontes com `abrir_pagina`)."""
+
+    def abrir_sessao_navegador(self, url, timeout_ms=60000):
+        self.pagina_aberta = url
+
+    def json_via_navegador(self, metodo, url, params=None, cabecalhos=None, corpo=None):
+        return self.requisitar(metodo, url, params=params, headers=cabecalhos, json=corpo).json()
+
+    def fechar_sessao_navegador(self):
+        self.pagina_aberta = None
+
+
 @pytest.fixture
 def cliente_para():
     def criar(mapa):
-        return Cliente(intervalo=0, transport=transporte(mapa))
+        return ClienteDeTeste(intervalo=0, transport=transporte(mapa))
     return criar
 
 

@@ -15,6 +15,9 @@ requisicao:
   metodo: GET
   params: {_offset: "{deslocamento}"}
   cabecalhos: {x-api-key: "d9ffca1a-71af-48e4-bece-8bc852455cd7"}
+  # A API recusa quem nao e navegador (403 ate para curl); abrimos a pagina publica num Chromium com o nosso
+  # User-Agent identificado e lemos a API de dentro dela. Se recusar de novo, a fonte falha e pedimos autorizacao.
+  abrir_pagina: https://www.santanderimoveis.com.br/
   pagina_inicial: 1
   passo: 10
   paginas_max: 400

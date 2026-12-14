@@ -13,6 +13,9 @@ requisicao:
   metodo: GET
   params: {page: "{pagina}", limit: 50}
   cabecalhos: {x-api-key: "leUPNwGjG943nWRGJyy6p2OboqBvdoqE9jSPCYqm"}
+  # A API recusa quem nao e navegador (403 ate para curl); abrimos a pagina publica num Chromium com o nosso
+  # User-Agent identificado e lemos a API de dentro dela. Se recusar de novo, a fonte falha e pedimos autorizacao.
+  abrir_pagina: https://www.leilaosicoob.com.br/
   pagina_inicial: 1
   paginas_max: 40
 itens: data

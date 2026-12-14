@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import time
 import urllib.robotparser
@@ -140,7 +141,68 @@ class Cliente:
         self._salvar(url, html.encode(), ".html")
         return html
 
+    # ------------------------------------------------- API lida de dentro do navegador
+
+    def abrir_sessao_navegador(self, url: str, timeout_ms: int = 60000) -> None:
+        """Abre a página pública do site num Chromium headless e a mantém aberta.
+
+        Serve a APIs que só respondem a um navegador de verdade: as chamadas saem da própria página
+        (`json_via_navegador`), como o site faz. O User-Agent continua sendo o do coletor (identificado),
+        o robots.txt é respeitado e o intervalo por domínio vale igual. Nada de disfarce: se o site mostrar
+        desafio, captcha ou recusar, a fonte falha e fica assim.
+        """
+        if not self._pode(url):
+            raise BloqueadoPorRobots(url)
+        self._esperar(urlparse(url).netloc)
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as e:  # pragma: no cover
+            raise RuntimeError("Instale o Playwright: pip install playwright && playwright install chromium") from e
+        self.fechar_sessao_navegador()
+        self._pw = sync_playwright().start()
+        self._nav = self._pw.chromium.launch()
+        self._pagina = self._nav.new_page(user_agent=config.user_agent, locale="pt-BR")
+        self._pagina.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+        self._pagina.wait_for_timeout(1500)
+
+    def json_via_navegador(self, metodo: str, url: str, params: dict | None = None,
+                           cabecalhos: dict | None = None, corpo: object | None = None):
+        """Faz a chamada de dentro da página aberta por `abrir_sessao_navegador` e devolve o JSON."""
+        pagina = getattr(self, "_pagina", None)
+        if pagina is None:
+            raise RuntimeError("Sessão do navegador não aberta.")
+        if params:
+            url = str(httpx.URL(url).copy_merge_params(params))
+        if not self._pode(url):
+            raise BloqueadoPorRobots(url)
+        self._esperar(urlparse(url).netloc)
+        resp = pagina.evaluate(
+            """async ({url, metodo, cabecalhos, corpo}) => {
+                const r = await fetch(url, {method: metodo, headers: cabecalhos || {},
+                                            body: corpo ? JSON.stringify(corpo) : undefined});
+                return {status: r.status, texto: await r.text()};
+            }""",
+            {"url": url, "metodo": metodo, "cabecalhos": {"Accept": "application/json", **(cabecalhos or {})},
+             "corpo": corpo},
+        )
+        self._salvar(url, resp["texto"].encode(), ".json")
+        if resp["status"] >= 400:
+            raise RuntimeError(f"HTTP {resp['status']} (via navegador) em {url}")
+        return json.loads(resp["texto"])
+
+    def fechar_sessao_navegador(self) -> None:
+        for nome, fechar in (("_nav", "close"), ("_pw", "stop")):
+            obj = getattr(self, nome, None)
+            if obj is not None:
+                try:
+                    getattr(obj, fechar)()
+                except Exception:  # pragma: no cover
+                    pass
+                setattr(self, nome, None)
+        self._pagina = None
+
     def fechar(self) -> None:
+        self.fechar_sessao_navegador()
         self.http.close()
 
     def __enter__(self):

@@ -50,3 +50,13 @@ FAROL_LOCAL_FONTES=sicoob-imoveis
 Em 11/12/2026 mais de 50 sites (Sicoob, Santander, Grupo Lance e vários leiloeiros atrás do Cloudflare) passaram a responder 403 aos servidores do GitHub, mas abrem normalmente de uma conexão comum. Essas fontes têm `coleta: local` no YAML: o workflow do GitHub as ignora e o `coletar-caixa.ps1` roda todas com `python -m coletor coletar --locais` depois da Caixa (teto de 90 min). Para devolver uma fonte ao GitHub, basta apagar a linha `coleta: local`.
 
 Atenção: as que não têm leitor sem IA (fontes `automatico` que não casam com nenhum preset) precisam de `ANTHROPIC_API_KEY` no `.env` da pasta `farol-coleta`; sem a chave, aparecem como erro na lista, sem estragar nada. A chave é a mesma dos segredos do GitHub e fica só nesse arquivo.
+
+## Fontes que só respondem a um navegador (Santander, Sicoob)
+
+As APIs dessas duas recusam (403) qualquer cliente que não seja um navegador, até o `curl`. Elas usam
+`requisicao.abrir_pagina` no YAML: o coletor abre a página pública num Chromium, com o nosso User-Agent
+identificado e respeitando o robots.txt, e lê a API de dentro dela, como o próprio site faz. Não há disfarce, e se o
+site recusar ou mostrar desafio a fonte simplesmente falha (nesse caso o caminho é pedir autorização ao site).
+No computador da coleta local é preciso ter o Chromium do Playwright: `python -m playwright install chromium`
+(dentro do ambiente do coletor).
+
