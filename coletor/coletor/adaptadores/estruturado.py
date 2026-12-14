@@ -29,7 +29,8 @@ _CIDADE_UF_INICIO = re.compile(r"^([A-ZÀ-Ú][A-ZÀ-Ú'. ]{1,40}?)\s*/\s*([A-Z]{
 
 
 # Página de evento (lista de lotes): /eventos/leilao/<id>/<slug>, sem o trecho /lote.
-_EVENTO = re.compile(r"/(?:eventos/)?leilao/\d+(?:/[^/?#]+)?/?(?:[?#].*)?$")
+# o trecho final nunca começa com "lote": em /leilao/743/lote-001-um-terreno... o lote é a página, não o evento
+_EVENTO = re.compile(r"/(?:eventos/)?leilao/\d+(?:/(?!lote)[^/?#]+)?/?(?:[?#].*)?$")
 
 
 # Páginas de navegação que nunca são um lote (lista de lotes, planilha, sala online, login...).

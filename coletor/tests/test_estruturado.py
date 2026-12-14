@@ -208,6 +208,9 @@ def test_frazao_sem_ia():
     assert r["id_externo"] == "41361" and r["ocupacao"] == "ocupado"
     assert e.pagina_de_evento("https://www.frazaoleiloes.com.br/leilao/3706/leilao-x-3706")
     assert not e.pagina_de_evento("https://lancevip.com.br/leilao/2734/lote/1")
+    # Lucian: /leilao/743/lote-001-... é o lote (47 links eram ignorados como "evento"); /leilao/743/nome-do-evento continua sendo evento
+    assert not e.pagina_de_evento("https://www.lucianleiloes.com.br/categoria/6/imoveis/leilao/743/lote-001-01-um-terreno-urbano")
+    assert e.pagina_de_evento("https://www.lucianleiloes.com.br/leilao/743/leilao-judicial-de-imoveis")
 
 
 def test_frazao_itau_duas_pracas():
