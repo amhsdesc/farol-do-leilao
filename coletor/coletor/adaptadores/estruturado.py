@@ -37,7 +37,13 @@ _EVENTO = re.compile(r"/(?:eventos/)?leilao/\d+(?:/(?!lote)[^/?#]+)?/?(?:[?#].*)
 _NAVEGACAO = re.compile(r"/(?:evento/(?:detalhes|redirect[^/]*)/[^/?#]+|lotes/lista|planilha|online|auditorio[^/?#]*|arrematante/[^/?#]+|login|cadastro)/?(?:[?#].*)?$", re.I)
 
 
+# /categoria/6/imoveis/leilao/804/01-um-imovel-...: dentro de uma categoria, o trecho depois do número do leilão é o lote
+_LOTE_EM_CATEGORIA = re.compile(r"/categoria/\d+/[^/?#]+/leilao/\d+/[^/?#]+")
+
+
 def pagina_de_evento(url: str) -> bool:
+    if _LOTE_EM_CATEGORIA.search(url or ""):
+        return False
     return bool(_EVENTO.search(url)) or pagina_de_lista(url) or bool(_NAVEGACAO.search(url or ""))
 
 
