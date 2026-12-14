@@ -36,6 +36,8 @@ from . import estruturado
 from .base import Adaptador, ErroDeFonte
 
 HEURISTICA_LOTE = re.compile(r"(lote|imovel|imoveis|leilao|item|produto|detalhe|bem)[^?#]*\d{2,}", re.I)
+# editais, matrículas e fotos: o caminho tem "leilao" e números (/documentos_leilao/0001/05/abc.pdf), mas não é página de lote
+ARQUIVO = re.compile(r"\.(pdf|docx?|xlsx?|zip|rar|jpe?g|png|gif|webp)$", re.I)
 HEURISTICA_PAGINACAO = re.compile(r"([?&](pagina|page|p|pg)=\d+|/(pagina|page)/\d+)", re.I)
 LIMITE_TEXTO = 14000
 
@@ -189,7 +191,7 @@ class Automatico(Adaptador):
             novos_eventos: list[str] = []
             for bruto in _hrefs(sopa):
                 href = urljoin(base, bruto).split("#")[0]
-                if urlparse(href).netloc not in dominios:
+                if urlparse(href).netloc not in dominios or ARQUIVO.search(urlparse(href).path):
                     continue
                 if exp_padrao and exp_padrao.search(href):
                     if href not in expandidos:
