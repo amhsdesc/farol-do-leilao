@@ -65,3 +65,16 @@ def test_leilao_pro_le_todas_as_paginas_de_lotes_abertos(cliente_para):
     fonte = {"id": "y", "nome": "Y", "tipo": "automatico", "uf": ["RJ"], "inicio": [base]}
     lotes = list(Automatico(fonte, cli).coletar())
     assert len(lotes) == 89 and lotes[-1].id_externo == "89"
+
+
+def test_descobrir_links_ignora_edital_e_foto_mas_acha_o_lote(cliente_para):
+    home = ('<html><body>'
+            '<a href="/leilao/em-imbe-na-rua-passo-fundo-26-05-2026">lote</a>'
+            '<a href="/venda-direta/bem_id/1359">lote</a>'
+            '<a href="/uploads/media/documentos_leilao/0001/05/349103363d99.pdf">edital</a>'
+            '<a href="/uploads/media/fotos_leilao/0001/05/foto1234.JPG">foto</a>'
+            '</body></html>')
+    base = "https://www.sitey.com.br"
+    fonte = {"id": "z", "nome": "Z", "tipo": "automatico", "uf": ["RS"], "inicio": [base]}
+    links = Automatico(fonte, cliente_para({base: home})).descobrir_links()
+    assert links == [base + "/leilao/em-imbe-na-rua-passo-fundo-26-05-2026", base + "/venda-direta/bem_id/1359"]
