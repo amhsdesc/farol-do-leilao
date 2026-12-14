@@ -187,6 +187,9 @@ class Automatico(Adaptador):
                 continue
             # o site pode ter mudado de domínio (redirecionamento): os links valem a partir do endereço FINAL
             base = self.url_final or url
+            tag_base = sopa.find("base", href=True)  # <base href>: os links relativos valem a partir dele
+            if tag_base:
+                base = urljoin(base, tag_base["href"])
             dominios = {dominio, urlparse(base).netloc}
             novos_eventos: list[str] = []
             for bruto in _hrefs(sopa):
@@ -375,13 +378,20 @@ class Automatico(Adaptador):
             self.registrar_erro(f"Preset de plataforma falhou ({e}); usando leitura padrão.")
             return []
 
+    def _e_evento(self, url: str) -> bool:
+        """Página de evento (lista de lotes) não é lote. Em sites onde /leilao/<n> é a própria página do lote,
+        `eventos_sao_lotes: true` no YAML desliga esse filtro."""
+        if self.fonte.get("eventos_sao_lotes"):
+            return False
+        return estruturado.pagina_de_evento(url)
+
     def testar_sem_ia(self, maximo: int = 10) -> tuple[list[LoteBruto], dict[str, int]]:
         """Para o comando `testar`: acha os links de lote e tenta só a leitura sem IA (JSON embutido). Não grava nada."""
         links = self.descobrir_links()
         stats = {"links": len(links), "lidos": 0, "nao_imovel": 0, "precisaria_ia": 0, "erro": 0}
         lotes: list[LoteBruto] = []
         for url in links[:maximo]:
-            if estruturado.pagina_de_evento(url):
+            if self._e_evento(url):
                 stats["evento"] = stats.get("evento", 0) + 1
                 continue
             try:
@@ -412,7 +422,7 @@ class Automatico(Adaptador):
             return
         limite = config.llm_max_paginas_por_execucao
         for url in self.descobrir_links():
-            if not os.getenv("COLETOR_SEM_ESTRUTURADO") and estruturado.pagina_de_evento(url):
+            if not os.getenv("COLETOR_SEM_ESTRUTURADO") and self._e_evento(url):
                 continue  # evento/redirecionamento: não é lote, não gasta IA
             try:
                 html = self._html(url)

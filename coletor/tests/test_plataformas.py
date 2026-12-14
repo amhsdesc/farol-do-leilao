@@ -78,3 +78,28 @@ def test_descobrir_links_ignora_edital_e_foto_mas_acha_o_lote(cliente_para):
     fonte = {"id": "z", "nome": "Z", "tipo": "automatico", "uf": ["RS"], "inicio": [base]}
     links = Automatico(fonte, cliente_para({base: home})).descobrir_links()
     assert links == [base + "/leilao/em-imbe-na-rua-passo-fundo-26-05-2026", base + "/venda-direta/bem_id/1359"]
+
+
+def test_descobrir_links_entra_so_nos_eventos_de_imovel_e_respeita_base_href(cliente_para):
+    # Marcus Vinícius: /leilao/<n>/<titulo> é o evento; o lote é /item/<n>/lote-NN/<titulo>, com <base href> na raiz
+    base = "https://sitex.com.br"
+    home = ('<html><body>'
+            '<a href="leilao/751/2a-vara-processo-1-imovel-rural-15-hectares">evento imóvel</a>'
+            '<a href="leilao/747/1a-vara-processo-2-50-000-telhas-tipo">evento telhas</a>'
+            '</body></html>')
+    evento = ('<html><head><base href="https://sitex.com.br/"></head><body>'
+              '<a href="item/3833/lote-01/imovel-rural-15-hectares">lote</a>'
+              '<a href="item/3833/lote-01/imovel-rural-15-hectares">lote de novo</a>'
+              '</body></html>')
+    fonte = {"id": "m", "nome": "M", "tipo": "automatico", "uf": ["MG"], "inicio": [base],
+             "padrao_link_lote": r"/item/\d+/",
+             "padrao_link_lista": r"/leilao/\d+/[^/?#]*(imovel|terreno)"}
+    links = Automatico(fonte, cliente_para({base: home, base + "/leilao/751/2a-vara-processo-1-imovel-rural-15-hectares": evento})).descobrir_links()
+    assert links == [base + "/item/3833/lote-01/imovel-rural-15-hectares"]
+
+
+def test_eventos_sao_lotes_desliga_o_filtro_de_evento_so_na_fonte_que_pede():
+    sem = Automatico({"id": "a", "nome": "A", "tipo": "automatico", "inicio": ["https://s.com.br"]}, None)
+    com = Automatico({"id": "b", "nome": "B", "tipo": "automatico", "inicio": ["https://s.com.br"], "eventos_sao_lotes": True}, None)
+    assert sem._e_evento("https://s.com.br/leilao/83") is True
+    assert com._e_evento("https://s.com.br/leilao/83") is False
