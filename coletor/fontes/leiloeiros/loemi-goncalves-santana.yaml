@@ -8,6 +8,7 @@ tipo: automatico
 uf: [GO, MG, MS, MT, PA, RO, SP]
 inicio:
   - https://www.globoleiloes.com.br
+  - https://globoleiloes.com.br/leiloes-de-imoveis
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
