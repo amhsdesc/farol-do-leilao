@@ -40,5 +40,7 @@ if (Test-Path "$raiz\.env") {
         & "$raiz\.venv\Scripts\python.exe" -m coletor coletar @ids *>> $log
     }
 }
+# Santander: importa a planilha mais nova salva em Downloads (se houver); ver scripts/importar-santander.ps1
+& "$PSScriptRoot\importar-santander.ps1"
 & "$raiz\.venv\Scripts\python.exe" -m coletor geocodificar --limite 300 *>> $log
 & "$raiz\.venv\Scripts\python.exe" -m coletor atualizar-busca *>> $log

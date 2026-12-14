@@ -64,6 +64,9 @@ O caminho definitivo é pedir ao Santander e ao Sicoob que liberem o nosso robô
   em `farol-coleta\coletor`: `python -m coletor coletar santander-imoveis --arquivo $env:USERPROFILE\Downloads\imoveis.xlsx`
   (precisa de `pip install openpyxl`). O código da planilha é o `dossierNumber` da API, então o histórico não se perde se um dia
   a API for liberada. A planilha não traz o link do imóvel nem o valor de avaliação.
+  **Rotina diária:** uma tarefa agendada abre o site no navegador do app do Claude e clica em "Exportar planilha"; a pessoa salva o
+  arquivo em Downloads. O `scripts/importar-santander.ps1` (chamado no fim do `coletar-caixa.ps1`) importa o `imoveis*.xlsx` mais novo
+  e apaga as cópias antigas; sem planilha nova, não faz nada.
 - **Sicoob:** continua com `requisicao.abrir_pagina` (lê a API de dentro de um Chromium identificado). Hoje falha e volta
   "parcial", sem apagar nenhum lote; funciona se o Sicoob liberar o robô.
 
