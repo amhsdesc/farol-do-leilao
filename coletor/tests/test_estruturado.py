@@ -211,6 +211,7 @@ def test_frazao_sem_ia():
     # Lucian: /leilao/743/lote-001-... é o lote (47 links eram ignorados como "evento"); /leilao/743/nome-do-evento continua sendo evento
     assert not e.pagina_de_evento("https://www.lucianleiloes.com.br/categoria/6/imoveis/leilao/743/lote-001-01-um-terreno-urbano")
     assert e.pagina_de_evento("https://www.lucianleiloes.com.br/leilao/743/leilao-judicial-de-imoveis")
+    assert not e.pagina_de_evento("https://www.lucianleiloes.com.br/categoria/6/imoveis/leilao/804/01-um-imovel-residencial-n-09-da-quadra-1-438-farroupilha-rs")
 
 
 def test_frazao_itau_duas_pracas():
