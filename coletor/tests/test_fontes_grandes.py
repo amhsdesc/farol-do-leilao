@@ -115,7 +115,24 @@ def test_santander_api_nova_por_offset(cliente_para):
         itens = [dict(item, realEstatePropertyId=7993 + off + i, dossierNumber=f"02.{5150 + off + i}") for i in range(10 if off < 20 else 3)]
         return httpx.Response(200, json={"content": itens, "pagination": {"_limit": 10, "_offset": off, "totalElements": 23}})
 
-    lotes = list(JsonApi(fonte, Cliente(intervalo=0, transport=httpx.MockTransport(handler))).coletar())
+    assert fonte["requisicao"]["abrir_pagina"] == "https://www.santanderimoveis.com.br/"
+
+    class ClienteComNavegadorFalso(Cliente):
+        """Troca o Chromium por chamadas HTTP simuladas, mas passa pelo mesmo caminho do adaptador."""
+        abertas: list = []
+
+        def abrir_sessao_navegador(self, url, timeout_ms=60000):
+            self.abertas.append(url)
+
+        def json_via_navegador(self, metodo, url, params=None, cabecalhos=None, corpo=None):
+            return self.requisitar(metodo, url, params=params, headers=cabecalhos).json()
+
+        def fechar_sessao_navegador(self):
+            self.abertas.append("fechada")
+
+    cliente = ClienteComNavegadorFalso(intervalo=0, transport=httpx.MockTransport(handler))
+    lotes = list(JsonApi(fonte, cliente).coletar())
+    assert cliente.abertas == ["https://www.santanderimoveis.com.br/", "fechada"]
     assert pedidos == [0, 10, 20] and len(lotes) == 23
     n = normalizar(lotes[0], {})
     assert n.id_externo == "02.5150" and n.url == "https://www.santanderimoveis.com.br/details/7993"

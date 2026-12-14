@@ -14,6 +14,8 @@ Configuração:
       pagina_inicial: 1
       paginas_max: 100
       passo: 10                         # só com {deslocamento} (offset): itens por página da API
+      abrir_pagina: https://www.site.com.br/   # só para APIs que recusam quem não é navegador: abre essa
+                                        # página num Chromium (User-Agent identificado) e faz as chamadas de dentro dela
     itens: "dados.lotes"                # caminho até a lista de lotes na resposta
     campos:
       id_externo: {json: id}
@@ -74,16 +76,36 @@ class JsonApi(Adaptador):
         texto_req = json.dumps(req)
         paginado = "{pagina}" in texto_req or "{deslocamento}" in texto_req
         vistos: set[str] = set()
+        via_navegador = bool(req.get("abrir_pagina"))
+        try:
+            if via_navegador:
+                self.cliente.abrir_sessao_navegador(req["abrir_pagina"])
+            yield from self._paginas(req, inicio, passo, paginado, vistos, via_navegador)
+        finally:
+            if via_navegador:
+                self.cliente.fechar_sessao_navegador()
+
+    def _paginas(self, req, inicio, passo, paginado, vistos, via_navegador) -> Iterator[LoteBruto]:
         for pagina in range(inicio, inicio + (int(req.get("paginas_max", 100)) if paginado else 1)):
             try:
-                r = self.cliente.requisitar(
-                    req.get("metodo", "GET").upper(),
-                    _substituir(req["url"], pagina, (pagina - inicio) * passo),
-                    params=_substituir(req.get("params"), pagina, (pagina - inicio) * passo),
-                    json=_substituir(req.get("corpo"), pagina, (pagina - inicio) * passo),
-                    headers=req.get("cabecalhos"),
-                )
-                dados = r.json()
+                desloc = (pagina - inicio) * passo
+                if via_navegador:
+                    dados = self.cliente.json_via_navegador(
+                        req.get("metodo", "GET").upper(),
+                        _substituir(req["url"], pagina, desloc),
+                        params=_substituir(req.get("params"), pagina, desloc),
+                        cabecalhos=req.get("cabecalhos"),
+                        corpo=_substituir(req.get("corpo"), pagina, desloc),
+                    )
+                else:
+                    r = self.cliente.requisitar(
+                        req.get("metodo", "GET").upper(),
+                        _substituir(req["url"], pagina, desloc),
+                        params=_substituir(req.get("params"), pagina, desloc),
+                        json=_substituir(req.get("corpo"), pagina, desloc),
+                        headers=req.get("cabecalhos"),
+                    )
+                    dados = r.json()
             except Exception as e:
                 self.registrar_erro(f"Página {pagina}: {e}")
                 break
