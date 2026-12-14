@@ -173,7 +173,10 @@ def test_globo_leiloes_le_a_lista_inertia_sem_ia_e_ignora_as_linhas_da_caixa():
             "values": [{"status": 2, "price": "1.233.963,87", "end": "2026-10-28T19:00:00.000000Z"},
                        {"status": 1, "price": "999.000,00", "end": "2026-12-30T19:00:00.000000Z"}]}
     caixa = ["8444427335745", "SP", "BAURU", "PARQUE INDUSTRIAL MANCHESTER", "RUA X, N. SN", "86.579,58", "180.000,00"]
-    paginas = {"1": {"data": [lote, caixa], "last_page": 211}, "2": {"data": [caixa], "last_page": 211}}
+    proprio = {"id": 3911, "url": None, "slug": "lote-1-sp-sao-jose-do-rio-preto-vila-italia-apartamento-48m2", "uf": "SP", "city": "São José do Rio Preto",
+               "avaliation": "300.000,00", "full_title": "Lote 1 - SP - São José do Rio Preto | Apartamento 48m2", "subcategory": {"name": "Apartamento"},
+               "values": [{"status": 1, "price": "146.250,18", "end": "2026-12-30T19:00:00.000000Z"}]}
+    paginas = {"1": {"data": [lote, proprio, caixa], "last_page": 211}, "2": {"data": [caixa], "last_page": 211}}
     vistos: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -189,9 +192,11 @@ def test_globo_leiloes_le_a_lista_inertia_sem_ia_e_ignora_as_linhas_da_caixa():
 
     cli = ClienteDeTeste(intervalo=0, transport=httpx.MockTransport(handler))
     lotes = list(JsonApi(fonte, cli).coletar())
-    assert [l.id_externo for l in lotes] == ["3796"] and vistos == ["1", "2"]  # parou na página sem lote novo
+    assert [l.id_externo for l in lotes] == ["3796", "3911"] and vistos == ["1", "2"]  # parou na página sem lote novo
     n = normalizar(lotes[0], {})
     assert n.url.startswith("https://balbinoleiloes.com.br/") and n.uf == "MT" and n.cidade == "Santo Antônio do Leverger"
     assert n.tipo == "rural"  # vem do nome da subcategoria (Gleba)
     assert n.valor_avaliacao == Decimal("2467927.74") and n.lance_minimo == Decimal("999000.00")  # lance = praça em andamento
     assert n.comitente == "Tribunal de Justiça de Mato Grosso"  # TJMT, padronizado pela normalização
+    # lote do próprio site da Globo: sem "url" na lista, o endereço da ficha é montado com slug e id
+    assert normalizar(lotes[1], {}).url == "https://globoleiloes.com.br/leiloes/lote-1-sp-sao-jose-do-rio-preto-vila-italia-apartamento-48m2/3911"

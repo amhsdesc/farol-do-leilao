@@ -136,9 +136,9 @@ class JsonApi(Adaptador):
             for item in itens:
                 campos = Extrator(item).campos(self.fonte.get("campos") or {})
                 if self.fonte.get("url_modelo"):
-                    campos.setdefault("url", _url_modelo(self.fonte["url_modelo"], item))
+                    campos["url"] = campos.get("url") or _url_modelo(self.fonte["url_modelo"], item)
                 if self.fonte.get("url_lote") and isinstance(item, dict):
-                    campos.setdefault("url", self.fonte["url_lote"].format_map(_Formatador(item)))
+                    campos["url"] = campos.get("url") or self.fonte["url_lote"].format_map(_Formatador(item))
                 lote = self.montar(campos)
                 if lote and lote.id_externo not in vistos:
                     vistos.add(lote.id_externo)

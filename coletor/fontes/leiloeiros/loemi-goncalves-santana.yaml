@@ -19,6 +19,8 @@ requisicao:
   paginas_max: 120
 itens: props.initialLots.data
 total_paginas: props.initialLots.last_page
+# lotes do próprio site da Globo vêm sem "url": o endereço da ficha é /leiloes/<slug>/<id>
+url_lote: "https://globoleiloes.com.br/leiloes/{slug}/{id}"
 campos:
   id_externo: {json: id}
   url: {json: url}
