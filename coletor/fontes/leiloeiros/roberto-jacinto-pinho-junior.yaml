@@ -11,3 +11,7 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+# Pausada: vipleiloes.com.br é só a vitrine de veículos; os imóveis ficam no Leilão VIP (leilaovip.com.br),
+# que já é coletado pela fonte eduardo-jordao-boyadjian (descoberta: leilaovip, ~600 lotes ativos, inclusive nas UFs desta).
+# Coletar de novo aqui duplicaria lotes e gastaria IA. Para reativar, tire esta linha.
+ativa: false
