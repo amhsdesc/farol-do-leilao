@@ -8,6 +8,10 @@ tipo: automatico
 uf: [MG]
 inicio:
   - https://marcusviniciusleiloes.com.br
-max_paginas_lista: 10
+max_paginas_lista: 25
 max_lotes: 200
 navegador: false
+# /leilao/<n>/<titulo> é o EVENTO (lista de lotes); o lote é /item/<n>/lote-NN/<titulo>.
+# Só entra nos eventos que falam de imóvel no título, para não gastar IA com tênis, telhas e caminhões.
+padrao_link_lote: "/item/\\d+/"
+padrao_link_lista: "/leilao/\\d+/[^/?#]*(imovel|imoveis|terreno|casa|apartamento|rural|fazenda|chacara|sitio|galpao|lote-de|lotes-de)"

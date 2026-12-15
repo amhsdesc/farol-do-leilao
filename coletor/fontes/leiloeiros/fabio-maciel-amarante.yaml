@@ -11,3 +11,6 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+# neste site cada /leilao/<n> é a página de UM lote (com título, valor, datas e descrição)
+padrao_link_lote: "/leilao/\\d+$"
+eventos_sao_lotes: true
