@@ -1,12 +1,48 @@
-# Criado pelo catálogo (2026-09-28). Validação: pendente.
-# Tipo automático (IA). Se o volume passar de ~50 lotes, rode `inspecionar` e troque por json_api/seletores.
+# Sodré Santoro (imóveis + judiciais-imóveis). Sem IA e sem navegador: a API JSON que o próprio site usa
+# (POST /api/search-lots, motor de busca com índices `imoveis` e `judiciais-imoveis`; os outros índices dão erro de
+# permissão). Descoberta em 2026-12-17. ~30 imóveis por vez, quase todos judiciais de SP. robots.txt libera tudo.
+# Convenção dos valores (conferida nos dados): tj_praca_value = avaliação (0 quando não informada);
+# bid_initial = lance mínimo atual. `auction_date_init` = data do próximo pregão (na 2ª praça vem depois de auction_date_2).
 id: sodre-santoro
 nome: Sodré Santoro
 site: https://www.sodresantoro.com.br
-tipo: automatico
+tipo: json_api
 uf: [todas]
-inicio:
-  - https://www.sodresantoro.com.br/imoveis/lotes
-max_paginas_lista: 10
-max_lotes: 400
-navegador: false
+requisicao:
+  url: https://www.sodresantoro.com.br/api/search-lots
+  metodo: POST
+  corpo:
+    indices: [imoveis, judiciais-imoveis]
+    query: {bool: {must_not: [{terms: {lot_status_id: [6]}}]}}
+    sort: [{auction_date_init: {order: asc}}]
+    from: "{deslocamento}"
+    size: 100
+  cabecalhos: {Origin: "https://www.sodresantoro.com.br", Referer: "https://www.sodresantoro.com.br/imoveis/lotes"}
+  pagina_inicial: 1
+  paginas_max: 10
+  passo: 100
+itens: results
+total_itens: total
+url_lote: "https://leilao.sodresantoro.com.br/leilao/{auction_id}/lote/{lot_id}/"
+campos:
+  id_externo: {json: lot_id}
+  titulo: {json: lot_title}
+  descricao: {json: lot_description}
+  tipo: {json: lot_category}
+  modalidade: {json: lot_judicial_court}   # "8ª vara ..." -> judicial; o vendedor (client_name) é a vara, não vira comitente
+  cidade: {json: lot_city}
+  uf: {json: lot_location, regex: "/\\s*([A-Za-z]{2})\\s*$"}
+  bairro: {json: lot_neighborhood}
+  endereco: {json: lot_street}
+  area_privativa: {json: lot_useful_area}
+  area_total: {json: lot_total_area}
+  quartos: {json: lot_dormitories}
+  valor_avaliacao: {json: tj_praca_value}
+  lance_minimo: {json: bid_initial}
+  praca_atual: {json: lot_praca_label, regex: "^(\\d)"}
+  data_praca1: {json: auction_date_init}
+  ocupacao: {json: lot_occupied}
+  matricula: {json: lot_description, regex: "Matr[íi]cula\\s+sob\\s+n[ºo°]\\s*([\\d.]+\\d)"}
+  processo: {json: lot_judicial_process}
+  leiloeiro: {json: auctioneer_name}
+  fotos: {json: "lot_pictures[*]"}

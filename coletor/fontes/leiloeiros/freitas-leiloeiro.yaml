@@ -1,13 +1,38 @@
-# Criado pelo catálogo (2026-09-28). Validação: pendente.
-# Tipo automático (IA). Se o volume passar de ~50 lotes, rode `inspecionar` e troque por json_api/seletores.
+# Freitas Leiloeiro. Sem IA e sem navegador: a lista de imóveis vem de um trecho de HTML que a própria página
+# pede ao abrir (Leiloes/PesquisarLotes, Categoria=2 = imóveis, 12 por página). Descoberta em 2026-12-17.
+# ~265 imóveis em 20 UFs. O site não tem robots.txt. O card traz data, descrição, maior lance e cidade/UF;
+# tipo, avaliação, matrícula etc. só na página do lote (lida uma vez e guardada por 30 dias).
 id: freitas-leiloeiro
 nome: Freitas Leiloeiro
 site: https://www.freitasleiloeiro.com.br
-tipo: automatico
-uf: [SP]
-inicio:
-  - https://www.freitasleiloeiro.com.br
-max_paginas_lista: 10
-max_lotes: 200
-navegador: false
+tipo: seletores
+uf: [todas]
 verificar_tls: false  # certificado do site com problema; confirmado no teste de 2026-10
+listagem:
+  url: "https://www.freitasleiloeiro.com.br/Leiloes/PesquisarLotes?Nome=&Categoria=2&TipoLoteId=0&FaixaValor=0&ArCondicionado=false&DirecaoAssistida=false&Estado=&Cidade=&ClienteSclId=0&PageNumber={pagina}&TopRows=12"
+  pagina_inicial: 1
+  paginas_max: 60
+  item: ".cardlote"
+  link: {css: "a[href*='LoteDetalhes']", attr: href}
+  campos:
+    id_externo: {css: "a[href*='LoteDetalhes']", attr: href, regex: "leilaoId=(\\d+&loteNumero=\\d+)"}
+    url: {css: "a[href*='LoteDetalhes']", attr: href}
+    titulo: {css: ".cardLote-descBens"}
+    data_praca1: {css: ".cardLote-data"}
+    lance_minimo: {css: ".cardLote-vlr"}
+    cidade: {css: ".cardLote-details", regex: "([^/]+)/[A-Z]{2}\\s*$"}
+    uf: {css: ".cardLote-details", regex: "/([A-Z]{2})\\s*$"}
+    fotos: {css: ".cardlote-img, img.cardLote-img", attr: src, todos: true}
+# Página do lote: tipo, comitente (no título do leilão), matrícula, ocupação, quem paga os débitos e a descrição inteira.
+# Lida uma vez e guardada por 30 dias (pagina_cache); no máximo 150 páginas novas por coleta, para não pesar no site.
+detalhe:
+  cache_dias: 30
+  max_por_execucao: 150
+  campos:
+    tipo: {texto_regex: "\\n?([A-Za-zÀ-ú /]+?) \\| [^|/]+/[A-Z]{2} Favoritar"}
+    comitente: {css: "h4", regex: "IM[ÓO]VEIS\\s*-\\s*(.+)$"}
+    descricao: {texto_regex: "(?s)Descrição completa:\\s*(.+?)\\s*(?:ATENÇÃO|Informações importantes)"}
+    matricula: {texto_regex: "Matr\\.?\\s*(?:n[ºo°]\\s*)?([\\d.]*\\d)"}
+    ocupacao: {texto_regex: "(?<![A-Za-z])((?:Des)?[Oo]cupado)\\."}
+    debitos_por_conta: {texto_regex: "Débitos por conta do (arrematante|vendedor)"}
+    leiloeiro: {texto_regex: "Leiloeiro:\\s*(.+?)\\s+Modalidade:"}
