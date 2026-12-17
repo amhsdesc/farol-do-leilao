@@ -11,3 +11,6 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+# Pausada em 2026-12-17: reisleiloes.com.br responde 404 (conferido também no navegador) e a fonte nunca leu um lote.
+# Quando o leiloeiro informar o endereço novo, ajuste 'site' e 'inicio' e tire esta linha.
+ativa: false
