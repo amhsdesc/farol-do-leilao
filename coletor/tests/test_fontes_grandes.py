@@ -232,3 +232,47 @@ def test_uniao_imoveis_le_as_salas_pela_api_e_aceita_sala_vazia_204(cliente_para
     l = lotes[0]
     assert l.id_externo == "2898" and l.uf == "PE" and l.cidade == "Recife"
     assert l.lance_minimo == 31000 and l.url == "https://imoveis.economia.gov.br/imovel/2898/896"
+
+
+def test_freitas_le_lista_e_pagina_do_lote_sem_ia(cliente_para):
+    from coletor.adaptadores import Seletores
+    fonte = carregar()["freitas-leiloeiro"]
+    assert fonte["tipo"] == "seletores"
+    base = "https://www.freitasleiloeiro.com.br/Leiloes/PesquisarLotes"
+    lote1 = "https://www.freitasleiloeiro.com.br/Leiloes/LoteDetalhes?leilaoId=8218&loteNumero=1"
+    cli = cliente_para({base: "freitas_lista.html", lote1: "freitas_lote.html"})  # a 2ª página repete: fim da paginação
+    lotes = list(Seletores(fonte, cli).coletar())
+    assert len(lotes) == 2
+    a, b = (normalizar(x, {}) for x in lotes)
+    assert a.id_externo == "8218&loteNumero=1" and a.url == lote1
+    assert a.uf == "BA" and a.cidade.lower() == "salvador" and a.lance_minimo == Decimal("208000.00")
+    assert a.data_praca1.day == 21 and a.data_praca1.hour == 12
+    assert a.tipo == "apartamento" and a.comitente == "Bradesco" and a.matricula == "62.906"
+    assert a.ocupacao == "ocupado" and a.debitos_por_conta == "arrematante"
+    assert a.leiloeiro == "Sérgio Villa Nova de Freitas"
+    # o 2º lote não teve página: fica só com o que o card traz
+    assert b.uf == "RN" and b.lance_minimo == Decimal("45500.00")
+
+
+def test_sodre_santoro_le_a_api_de_busca_sem_ia(cliente_para):
+    fonte = carregar()["sodre-santoro"]
+    assert fonte["tipo"] == "json_api"
+    lote = {"lot_id": 2790947, "auction_id": 28936, "lot_title": "apartamento - tucuruvi - são paulo - sp",
+            "lot_description": "São Paulo/SP. Tucuruvi. Apartamento n° 73, situado na Rua Carlos Gomes n° 68, melhor descrito na Matrícula sob nº 97.950 do 15° Cartório de Registro de Imóveis de São Paulo/SP.",
+            "lot_category": "apartamento", "lot_city": "são paulo", "lot_location": "são paulo / sp", "lot_neighborhood": "tucuruvi",
+            "lot_street": "rua carlos gomes, 68", "lot_dormitories": "2", "bid_initial": "262500.00", "tj_praca_value": "0.00",
+            "lot_praca_label": "1ª Praça", "auction_date_init": "2026-12-30 11:00:00", "lot_occupied": "ocupado",
+            "lot_judicial_court": "8ª vara de execuções fiscais de são paulo-", "lot_judicial_process": "05484248019974036182",
+            "auctioneer_name": "carolina lauro sodre santoro", "client_name": "comprei",
+            "lot_pictures": ["https://photos.sodresantoro.com.br/imoveis/28936/2790947/a.JPG"]}
+    segundo = {**lote, "lot_id": 3000001, "lot_praca_label": "2ª Praça", "tj_praca_value": "503158.00", "bid_initial": "352211.00",
+               "lot_occupied": "indefinido", "lot_location": "campinas / sp", "lot_city": "campinas"}
+    cli = cliente_para({"https://www.sodresantoro.com.br/api/search-lots": {"results": [lote, segundo], "total": 2}})
+    lotes = list(JsonApi(fonte, cli).coletar())
+    assert len(lotes) == 2
+    a, b = (normalizar(x, {}) for x in lotes)
+    assert a.id_externo == "2790947" and a.url == "https://leilao.sodresantoro.com.br/leilao/28936/lote/2790947/"
+    assert a.uf == "SP" and a.tipo == "apartamento" and a.modalidade == "judicial" and a.lance_minimo == Decimal("262500.00")
+    assert a.matricula == "97.950" and a.ocupacao == "ocupado" and a.praca_atual == 1
+    assert a.data_praca1.day == 30 and a.data_praca1.hour == 11
+    assert b.praca_atual == 2 and b.valor_avaliacao == Decimal("503158.00") and b.ocupacao == "nao_informado"
