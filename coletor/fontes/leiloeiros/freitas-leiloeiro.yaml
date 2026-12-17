@@ -20,8 +20,8 @@ listagem:
     titulo: {css: ".cardLote-descBens"}
     data_praca1: {css: ".cardLote-data"}
     lance_minimo: {css: ".cardLote-vlr"}
-    cidade: {css: ".cardLote-details", regex: "([^/]+)/[A-Z]{2}\\s*$"}
-    uf: {css: ".cardLote-details", regex: "/([A-Z]{2})\\s*$"}
+    cidade: {css: ".cardLote-descBens", regex: "^\\s*(.+?)-[A-Z]{2}\\."}   # a descrição sempre começa com "Cidade-UF."; a linha de cidade do card some em alguns lotes
+    uf: {css: ".cardLote-descBens", regex: "^\\s*.+?-([A-Z]{2})\\."}
     fotos: {css: ".cardlote-img, img.cardLote-img", attr: src, todos: true}
 # Página do lote: tipo, comitente (no título do leilão), matrícula, ocupação, quem paga os débitos e a descrição inteira.
 # Lida uma vez e guardada por 30 dias (pagina_cache); no máximo 150 páginas novas por coleta, para não pesar no site.

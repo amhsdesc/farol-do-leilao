@@ -251,11 +251,11 @@ def test_freitas_le_lista_e_pagina_do_lote_sem_ia(cliente_para):
     assert a.ocupacao == "ocupado" and a.debitos_por_conta == "arrematante"
     assert a.leiloeiro == "Sérgio Villa Nova de Freitas"
     # o 2º lote não teve página: fica só com o que o card traz
-    assert b.uf == "RN" and b.lance_minimo == Decimal("45500.00")
+    assert b.uf == "RN" and b.cidade.lower() in ("caicó", "caico") and b.lance_minimo == Decimal("45500.00")
 
 
 def test_sodre_santoro_le_a_api_de_busca_sem_ia(cliente_para):
-    fonte = carregar()["sodre-santoro"]
+    fonte = {**carregar()["sodre-santoro"], "ativa": True}  # pausada em produção: a API recusa o robô (403); a leitura segue testada
     assert fonte["tipo"] == "json_api"
     lote = {"lot_id": 2790947, "auction_id": 28936, "lot_title": "apartamento - tucuruvi - são paulo - sp",
             "lot_description": "São Paulo/SP. Tucuruvi. Apartamento n° 73, situado na Rua Carlos Gomes n° 68, melhor descrito na Matrícula sob nº 97.950 do 15° Cartório de Registro de Imóveis de São Paulo/SP.",
