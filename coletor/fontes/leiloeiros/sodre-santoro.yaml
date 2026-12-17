@@ -3,6 +3,9 @@
 # permissão). Descoberta em 2026-12-17. ~30 imóveis por vez, quase todos judiciais de SP. robots.txt libera tudo.
 # Convenção dos valores (conferida nos dados): tj_praca_value = avaliação (0 quando não informada);
 # bid_initial = lance mínimo atual. `auction_date_init` = data do próximo pregão (na 2ª praça vem depois de auction_date_2).
+# PAUSADA em 2026-12-17: a API recusa (HTTP 403) o nosso robô identificado, embora responda a um navegador comum.
+# Não vamos disfarçar o robô: pedir autorização à Sodré Santoro; ao liberar, tirar a linha `ativa: false`.
+ativa: false
 id: sodre-santoro
 nome: Sodré Santoro
 site: https://www.sodresantoro.com.br
