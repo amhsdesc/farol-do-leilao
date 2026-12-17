@@ -131,3 +131,25 @@ def test_suaplataforma_usa_o_dominio_final_quando_o_site_redireciona_para_www(cl
     sp = SuaPlataforma(fonte, cli)
     lotes = list(sp.coletar())
     assert len(lotes) == 1 and not sp.erros
+
+
+def test_kleiloes_segue_a_paginacao_da_lista_de_imoveis_e_pega_so_links_de_lote(cliente_para):
+    from coletor.registro import carregar
+    fonte = carregar()["werno-klockner-junior"]
+    lista = "https://www.kleiloes.com.br/lotes?categoria=Im%C3%B3veis"
+    p1 = ('<html><body><a href="/lote/57974-imovel-sao-jorge-do-ivai-pr">a</a><a href="/lote/58661-imovel-guaratuba-pr">b</a>'
+          '<a href="/lotes?categoria=Ve%C3%ADculos">veículos</a><a href="/lotes?categoria=Im%C3%B3veis&page=2">2</a></body></html>')
+    p2 = '<html><body><a href="/lote/57874-parte-ideal-imovel-em-maringa-pr">c</a></body></html>'
+    cli = cliente_para({lista: p1, lista + "&page=2": p2})
+    links = Automatico(fonte, cli).descobrir_links()
+    assert [l.rsplit("/", 1)[1] for l in links] == ["57974-imovel-sao-jorge-do-ivai-pr", "58661-imovel-guaratuba-pr", "57874-parte-ideal-imovel-em-maringa-pr"]
+
+
+def test_cassiano_trata_cada_leilao_como_lote(cliente_para):
+    from coletor.registro import carregar
+    fonte = carregar()["glener-brasil-cassiano"]
+    agenda = "https://leiloesbrasilcassiano.com.br/leilao/agenda/"
+    html = ('<html><body><a href="https://leiloesbrasilcassiano.com.br/leiloes/leilao/leilao-vara-x-mg-1/">x</a>'
+            '<a href="/leilao/comitentes/">comitentes</a></body></html>')
+    links = Automatico(fonte, cliente_para({agenda: html})).descobrir_links()
+    assert links == ["https://leiloesbrasilcassiano.com.br/leiloes/leilao/leilao-vara-x-mg-1/"]
