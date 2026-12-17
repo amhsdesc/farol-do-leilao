@@ -382,6 +382,21 @@ def padronizar_cidades(conn) -> int:
     return total
 
 
+def cmd_reter_historico(a):
+    from . import retencao
+    with conectar() as conn:
+        migrar(conn)
+        p = retencao.previa(conn, a.dias)
+        print(f"Fora do leilão há mais de {a.dias} dias: {p['lotes']} lotes, {p['leituras']} leituras "
+              f"({p['bytes_snapshot'] / 1e6:.0f} MB de snapshots) viram {p['lotes']} linhas-resumo.")
+        if not a.aplicar:
+            print("Ensaio: nada foi alterado. Rode de novo com --aplicar para resumir e apagar essas leituras.")
+            return
+        r = retencao.aplicar(conn, a.dias, a.por_lote, a.limite)
+        print(f"Feito: {r['lotes']} lotes resumidos, {r['leituras']} leituras apagadas.")
+        print("O espaço liberado é reaproveitado pelas próximas leituras; o arquivo só encolhe com VACUUM FULL.")
+
+
 def cmd_classificar(a):
     from .classificar import Classificador
     with conectar() as conn:
@@ -468,6 +483,12 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--limite", type=int, default=100000)
     s.add_argument("--max-segundos", type=float, default=1200, help="tempo máximo da rodada (o Nominatim público aceita 1 consulta por segundo)")
     s.set_defaults(f=cmd_geocodificar)
+    s = sub.add_parser("reter-historico", help="troca as leituras de lotes fora do leilão há mais de N dias por um resumo (ensaio por padrão)")
+    s.add_argument("--dias", type=int, default=90)
+    s.add_argument("--aplicar", action="store_true", help="resume e apaga de verdade (sem isto, só mostra o que seria feito)")
+    s.add_argument("--por-lote", type=int, default=2000, help="lotes por transação")
+    s.add_argument("--limite", type=int, default=None, help="máximo de lotes nesta execução")
+    s.set_defaults(f=cmd_reter_historico)
     s = sub.add_parser("classificar", help="calcula as tags de investimento (airbnb, praia, turístico, universitário), sem IA")
     s.add_argument("--limite", type=int, default=None, help="só os N primeiros imóveis (teste)")
     s.set_defaults(f=cmd_classificar)
