@@ -8,6 +8,7 @@ import Compartilhar from "@/components/ficha/Compartilhar";
 import GraficoPreco from "@/components/ficha/GraficoPreco";
 import Mapa from "@/components/Mapa";
 import { acesso } from "@/lib/acesso";
+import { DESCONTO_SUSPEITO } from "@/lib/busca/filtros";
 import { alertaDoImovel } from "@/lib/alertas/consultas";
 import { imovel, motivosTags, parecidos, type Lote } from "@/lib/consultas";
 import { venceu } from "@/lib/vencido";
@@ -255,6 +256,11 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
               <div className="dado"><span>{encerrado ? "Último lance mínimo" : "Lance mínimo agora"}</span><b>{reais(melhor?.lance_minimo)}</b></div>
               <div className="dado"><span>Avaliação do edital</span><b>{reais(melhor?.valor_avaliacao)}</b></div>
               <div className="dado"><span>Desconto sobre a avaliação</span><b className="bom">{porcento(desconto)}</b></div>
+              {desconto != null && desconto >= DESCONTO_SUSPEITO && (
+                <p className="muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+                  Desconto muito acima do normal. Pode ser erro na avaliação ou no lance da fonte: confira os dois no edital antes de decidir.
+                </p>
+              )}
               <div className="dado"><span>Valor de mercado</span><b className="muted">em breve</b></div>
               {area(im.area_privativa) && <div className="dado"><span>Área privativa</span><b>{area(im.area_privativa)}</b></div>}
               {area(im.area_terreno) && <div className="dado"><span>Área do terreno</span><b>{area(im.area_terreno)}</b></div>}

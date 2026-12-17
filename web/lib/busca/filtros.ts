@@ -46,8 +46,11 @@ export const CAMPOS_ASSINANTE = [
   "varias_fontes", "com_fotos", "tags", "ordem",
 ] as const satisfies readonly (keyof Filtros)[];
 
+/** Desconto a partir do qual o número quase sempre é erro da fonte (avaliação errada ou lance de entrada): vai para o fim da ordem por desconto. */
+export const DESCONTO_SUSPEITO = 0.9;
+
 export const ORDENS: Record<string, string> = {
-  desconto: "desconto_avaliacao desc nulls last",
+  desconto: `(case when desconto_avaliacao >= ${DESCONTO_SUSPEITO} then 1 else 0 end), desconto_avaliacao desc nulls last`,
   preco: "lance_minimo asc nulls last",
   leilao: "coalesce(data_leilao, 'infinity') asc",
   recentes: "primeiro_visto_em desc",
