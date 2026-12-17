@@ -469,6 +469,9 @@ def _tribunal(t: str) -> str | None:
     m = _TRIBUNAL.match(t)
     if m and m.group(1).strip() in _ESTADOS:
         return _nome_tj(m.group(1).strip())
+    m = re.fullmatch(r"([a-z ]+?)\s+tribunal de justica(?:\s+do estado)?", t)  # estado antes: "Sao Paulo Tribunal de Justica"
+    if m and m.group(1).strip() in _ESTADOS:
+        return _nome_tj(m.group(1).strip())
     return None
 
 

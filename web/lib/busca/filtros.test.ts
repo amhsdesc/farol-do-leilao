@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aplicarAcesso, contarFiltros, lerFiltros, montarWhere, paraUrl, rotuloFiltros } from "./filtros.ts";
+import { aplicarAcesso, contarFiltros, DESCONTO_SUSPEITO, lerFiltros, montarWhere, ORDENS, paraUrl, rotuloFiltros } from "./filtros.ts";
 
 test("lê a URL e descarta o que é inválido", () => {
   const f = lerFiltros(new URLSearchParams("uf=df&tipo=apartamento,xyz&desconto_min=300&fgts=1&bbox=-48,-16,-47,-15&pagina=0"));
@@ -63,4 +63,10 @@ test("tags de perfil: lê só as válidas, usa array e é filtro de assinante", 
   assert.deepEqual(params[0], ["praia", "airbnb"]);
   assert.deepEqual(aplicarAcesso(f, false).bloqueados, ["tags"]);
   assert.deepEqual(lerFiltros(paraUrl(f)), f);
+});
+
+test("a ordem por desconto manda desconto suspeito (>= 90%) para o fim, sem esconder o imóvel", () => {
+  assert.equal(DESCONTO_SUSPEITO, 0.9);
+  assert.match(ORDENS.desconto, /case when desconto_avaliacao >= 0\.9 then 1 else 0 end/);
+  assert.match(ORDENS.desconto, /desconto_avaliacao desc nulls last$/);
 });

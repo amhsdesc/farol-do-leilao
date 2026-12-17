@@ -139,6 +139,8 @@ def test_nomes_de_lugar_e_comitentes_sujos():
     assert comitente(".") is None
     assert comitente("Tjms") == "Tribunal de Justiça de Mato Grosso do Sul"
     assert comitente("Tribunal de Justiça de São Paulo Tjsp") == "Tribunal de Justiça de São Paulo"
+    assert comitente("Sao Paulo Tribunal de Justica") == "Tribunal de Justiça de São Paulo"
+    assert comitente("Parana Tribunal de Justica do Estado") == "Tribunal de Justiça do Paraná"
 
 
 class _Cur:
