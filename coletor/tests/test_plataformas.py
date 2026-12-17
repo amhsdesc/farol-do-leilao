@@ -103,3 +103,31 @@ def test_eventos_sao_lotes_desliga_o_filtro_de_evento_so_na_fonte_que_pede():
     com = Automatico({"id": "b", "nome": "B", "tipo": "automatico", "inicio": ["https://s.com.br"], "eventos_sao_lotes": True}, None)
     assert sem._e_evento("https://s.com.br/leilao/83") is True
     assert com._e_evento("https://s.com.br/leilao/83") is False
+
+
+def test_suaplataforma_usa_o_dominio_final_quando_o_site_redireciona_para_www(cliente_para):
+    # ACT Leilões: actleiloes.com.br → 301 → www.actleiloes.com.br. POST no domínio sem www seguiria o redirecionamento como GET (405).
+    import httpx
+    from coletor.adaptadores import SuaPlataforma
+
+    lote = {"ID_Leilao": 7, "ID_Leiloes_Lote": 9, "Leilao": "Casa em Jundiaí", "Categoria": "Casas", "URLlote": "lote/casa/9/",
+            "UF": "SP", "Cidade": "Jundiaí", "ValorAvaliacao": 300000,
+            "GetLoteRealTime": [{"PracaAtual": 1, "ValorMinimoLancePrimeiraPraca": 300000, "StatusLote": "Aberto"}]}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        if url.endswith("/robots.txt"):
+            return httpx.Response(404)
+        if req.url.host == "actleiloes.com.br":
+            return httpx.Response(301, headers={"location": url.replace("//actleiloes.", "//www.actleiloes.")})
+        if req.method == "GET" and url == "https://www.actleiloes.com.br/":
+            return httpx.Response(200, text="<html>suaplataformadeleilao</html>")
+        if req.method == "POST" and url == "https://www.actleiloes.com.br/ApiEngine/GetBusca/1/1/0":
+            return httpx.Response(200, json={"Lotes": [lote], "PageIndexMax": 1})
+        return httpx.Response(405, text="método não permitido: " + req.method + " " + url)
+
+    cli = type(cliente_para({}))(intervalo=0, transport=httpx.MockTransport(handler))
+    fonte = {"id": "act", "nome": "ACT", "site": "https://actleiloes.com.br"}
+    sp = SuaPlataforma(fonte, cli)
+    lotes = list(sp.coletar())
+    assert len(lotes) == 1 and not sp.erros

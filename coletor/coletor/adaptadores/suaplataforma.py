@@ -81,7 +81,13 @@ class SuaPlataforma(Adaptador):
 
     def coletar(self) -> Iterator[LoteBruto]:
         base = self._base()
-        self.cliente.get(base + "/")  # cookie XSRF-TOKEN
+        r0 = self.cliente.get(base + "/")  # cookie XSRF-TOKEN
+        # o site pode redirecionar (actleiloes.com.br → www.actleiloes.com.br): um POST que segue o redirecionamento
+        # vira GET e dá 405. Por isso as chamadas seguintes usam o endereço FINAL.
+        from urllib.parse import urlparse
+        final = urlparse(str(getattr(r0, "url", "") or ""))
+        if final.netloc:
+            base = f"{final.scheme}://{final.netloc}"
         token = self.cliente.http.cookies.get("XSRF-TOKEN")
         headers = {"X-Requested-With": "XMLHttpRequest", "Content-Type": "application/json; charset=utf-8"}
         if token:
