@@ -397,6 +397,22 @@ def cmd_reter_historico(a):
         print("O espaço liberado é reaproveitado pelas próximas leituras; o arquivo só encolhe com VACUUM FULL.")
 
 
+def cmd_deduplicar_historico(a):
+    from . import retencao
+    with conectar() as conn:
+        migrar(conn)
+        p = retencao.previa_repetidos(conn)
+        for campo, v in p["campos"].items():
+            print(f"  {campo}: {v['n']} cópias repetidas ({v['bytes'] / 1e6:.1f} MB)")
+        print(f"Total: {p['bytes'] / 1e6:.0f} MB de cópias iguais à leitura anterior. Nenhuma informação se perde.")
+        if not a.aplicar:
+            print("Ensaio: nada foi alterado. Rode de novo com --aplicar para remover (faça com folga de espaço no banco).")
+            return
+        r = retencao.deduplicar(conn, a.por_lote, a.vacuo_a_cada, a.limite,
+                                avisar=lambda t: print(f"  {t['lotes']} lotes, {t['leituras']} leituras ajustadas", flush=True))
+        print(f"Feito: {r['leituras']} leituras ajustadas em {r['lotes']} lotes.")
+
+
 def cmd_classificar(a):
     from .classificar import Classificador
     with conectar() as conn:
@@ -489,6 +505,12 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--por-lote", type=int, default=2000, help="lotes por transação")
     s.add_argument("--limite", type=int, default=None, help="máximo de lotes nesta execução")
     s.set_defaults(f=cmd_reter_historico)
+    s = sub.add_parser("deduplicar-historico", help="tira das leituras os campos (descrição, fotos, dados) iguais à leitura anterior; sem perda (ensaio por padrão)")
+    s.add_argument("--aplicar", action="store_true", help="remove de verdade (sem isto, só mostra o que seria feito)")
+    s.add_argument("--por-lote", type=int, default=500, help="lotes por transação")
+    s.add_argument("--vacuo-a-cada", type=int, default=10, help="roda vacuum a cada N transações")
+    s.add_argument("--limite", type=int, default=None, help="máximo de lotes nesta execução")
+    s.set_defaults(f=cmd_deduplicar_historico)
     s = sub.add_parser("classificar", help="calcula as tags de investimento (airbnb, praia, turístico, universitário), sem IA")
     s.add_argument("--limite", type=int, default=None, help="só os N primeiros imóveis (teste)")
     s.set_defaults(f=cmd_classificar)
