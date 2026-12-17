@@ -200,3 +200,35 @@ def test_globo_leiloes_le_a_lista_inertia_sem_ia_e_ignora_as_linhas_da_caixa():
     assert n.comitente == "Tribunal de Justiça de Mato Grosso"  # TJMT, padronizado pela normalização
     # lote do próprio site da Globo: sem "url" na lista, o endereço da ficha é montado com slug e id
     assert normalizar(lotes[1], {}).url == "https://globoleiloes.com.br/leiloes/lote-1-sp-sao-jose-do-rio-preto-vila-italia-apartamento-48m2/3911"
+
+
+def test_uniao_imoveis_le_as_salas_pela_api_e_aceita_sala_vazia_204(cliente_para):
+    import httpx
+    from pathlib import Path
+    import yaml
+    from coletor.adaptadores import JsonApi
+
+    fonte = yaml.safe_load((Path(__file__).parent.parent / "fontes" / "bancos" / "uniao-imoveis.yaml").read_text(encoding="utf-8"))
+    item = {"id": 2898, "idItemEdital": 896, "valor": 31000, "sala": {"titulo": "Leilão"}, "dataSessao": "2027-02-01T10:00:00",
+            "tipoImovel": {"nome": "Sala"}, "orgao": {"nome": "Secretaria do Patrimônio da União"},
+            "endereco": {"estado": "PE", "cidade": "Recife", "bairro": "RECIFE", "cep": "50030130", "logradouro": "RUA DA ASSEMBLEIA",
+                         "completo": "RUA DA ASSEMBLEIA, 67 - Sala 25 - RECIFE - CEP: 50030-130"}}
+    chamadas = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/robots.txt"):
+            return httpx.Response(404)
+        sala = req.url.params.get("sala")
+        chamadas.append((sala, req.url.params.get("page")))
+        if sala == "leilao" and req.url.params.get("page") == "0":
+            return httpx.Response(200, json={"content": [item], "totalPages": 1, "totalElements": 1})
+        return httpx.Response(204)  # sala sem imóvel: sem corpo
+
+    cli = type(cliente_para({}))(intervalo=0, transport=httpx.MockTransport(handler))
+    adaptador = JsonApi(fonte, cli)
+    lotes = list(adaptador.coletar())
+    assert [c[0] for c in chamadas] == ["leilao", "concorrencia", "venda"]
+    assert len(lotes) == 1 and not adaptador.erros
+    l = lotes[0]
+    assert l.id_externo == "2898" and l.uf == "PE" and l.cidade == "Recife"
+    assert l.lance_minimo == 31000 and l.url == "https://imoveis.economia.gov.br/imovel/2898/896"

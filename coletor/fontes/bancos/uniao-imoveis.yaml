@@ -1,14 +1,36 @@
-# Imóveis da União (SPU) vendidos online.
+# Imóveis da União (SPU e outros órgãos) vendidos em imoveis.economia.gov.br (vendasgov).
+# O site é uma página de JavaScript que lê a lista por uma API JSON própria, a mesma que a tela usa:
+# /api/public/imoveis?sala=<sala>. Cada sala é uma modalidade (leilão, concorrência, venda direta); sala vazia
+# responde 204 (sem corpo). Sem IA e sem navegador. Não coletamos "emProcesso" nem "vendido".
 id: uniao-imoveis
 nome: Imóveis da União (SPU)
 site: https://imoveis.economia.gov.br
-tipo: automatico
+tipo: json_api
 comitente: União (SPU)
-uf: todas
-inicio:
-  - https://imoveis.economia.gov.br/
-  - https://imoveis.economia.gov.br/concorrencia
-max_paginas_lista: 10
-max_lotes: 300
-navegador: true
-coleta: local
+uf: [todas]
+requisicao:
+  url: https://imoveis.economia.gov.br/api/public/imoveis
+  metodo: GET
+  params: {size: "50", page: "{pagina}", sort: "itens.edital.dtCertame,asc"}
+  variantes:
+    - {sala: leilao}
+    - {sala: concorrencia}
+    - {sala: venda}
+  pagina_inicial: 0
+  paginas_max: 20
+itens: content
+total_paginas: totalPages
+url_lote: "https://imoveis.economia.gov.br/imovel/{id}/{idItemEdital}"
+campos:
+  id_externo: {json: id}
+  titulo: {json: endereco.completo}
+  tipo: {json: tipoImovel.nome}
+  cidade: {json: endereco.cidade}
+  uf: {json: endereco.estado}
+  bairro: {json: endereco.bairro}
+  endereco: {json: endereco.logradouro}
+  cep: {json: endereco.cep}
+  lance_minimo: {json: valor}
+  data_praca1: {json: dataSessao}
+  modalidade: {json: sala.titulo}
+  comitente: {json: orgao.nome}
