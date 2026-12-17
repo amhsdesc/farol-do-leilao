@@ -1,13 +1,18 @@
 # Criado pelo catálogo (2026-09-30). Validação: validado por FENALEI.
 # Tipo automático (IA). Se o volume passar de ~50 lotes, rode `inspecionar` e troque por json_api/seletores.
 id: glener-brasil-cassiano
-nome: Glener Brasil Cassiano
+nome: Glener Brasil Cassiano
+
 leiloeiro_individual: true
 site: https://www.leiloesbrasilcassiano.com.br
 tipo: automatico
 uf: [MG]
 inicio:
-  - https://www.leiloesbrasilcassiano.com.br
+  - https://leiloesbrasilcassiano.com.br/leilao/agenda/
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+# O site não tem página por lote: cada leilão (/leiloes/leilao/<titulo>/) traz a tabela dos seus lotes (em geral 1, judiciais
+# de MG). A página do leilão é a página do lote; a IA separa imóveis de veículos e outros.
+eventos_sao_lotes: true
+padrao_link_lote: "/leiloes/leilao/"
