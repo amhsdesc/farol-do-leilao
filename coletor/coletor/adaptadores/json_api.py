@@ -85,7 +85,10 @@ class JsonApi(Adaptador):
         try:
             if via_navegador:
                 self.cliente.abrir_sessao_navegador(req["abrir_pagina"])
-            yield from self._paginas(req, inicio, passo, paginado, vistos, via_navegador)
+            # `variantes`: a mesma requisição com parâmetros diferentes (ex.: uma sala do site por vez)
+            for variante in req.get("variantes") or [{}]:
+                r = {**req, "params": {**(req.get("params") or {}), **variante}}
+                yield from self._paginas(r, inicio, passo, paginado, vistos, via_navegador)
         finally:
             if via_navegador:
                 self.cliente.fechar_sessao_navegador()
@@ -125,7 +128,7 @@ class JsonApi(Adaptador):
                         json=_substituir(req.get("corpo"), pagina, desloc),
                         headers=req.get("cabecalhos"),
                     )
-                    dados = r.json()
+                    dados = r.json() if r.content.strip() else {}  # 204/corpo vazio = lista vazia
             except Exception as e:
                 self.registrar_erro(f"Página {pagina}: {e}")
                 break
