@@ -3,7 +3,7 @@
 # trocar a chave, a fonte passa a dar erro 403 e basta atualizar `cabecalhos` abaixo.
 id: sicoob-imoveis
 nome: Imóveis do Sicoob
-site: https://www.leilaosicoob.com.br
+site: https://leilaosicoob.com.br
 tipo: json_api
 comitente: Sicoob
 uf: todas
@@ -15,7 +15,10 @@ requisicao:
   cabecalhos: {x-api-key: "leUPNwGjG943nWRGJyy6p2OboqBvdoqE9jSPCYqm"}
   # A API recusa quem nao e navegador (403 ate para curl); abrimos a pagina publica num Chromium com o nosso
   # User-Agent identificado e lemos a API de dentro dela. Se recusar de novo, a fonte falha e pedimos autorizacao.
-  abrir_pagina: https://www.leilaosicoob.com.br/
+  # IMPORTANTE: a página tem de ser a do domínio SEM www. A API só aceita chamadas vindas de leilaosicoob.com.br
+  # (conferido em 17/12/2026 no navegador: responde 200 de lá). Abrindo o www, o fetch de dentro da página falhava
+  # com 'Failed to fetch' (bloqueio de CORS), que era o erro das rodadas de 14/12.
+  abrir_pagina: https://leilaosicoob.com.br/busca
   pagina_inicial: 1
   paginas_max: 40
 itens: data
