@@ -73,3 +73,43 @@ def test_reaparecido_depois_da_retencao_grava_snapshot_completo_e_soma_no_resumo
 
 def test_migracao_e_idempotente(conn):
     migrar(conn)
+
+
+def _efetivo(cur, lote_id):
+    """Valor de cada campo pesado em cada leitura = o da última leitura (até ela) que o tem."""
+    cur.execute("select id, snapshot from leitura where lote_id = %s order by id", (lote_id,))
+    atual, saida = {}, []
+    for r in cur.fetchall():
+        atual = {**atual, **{k: v for k, v in r["snapshot"].items() if k in retencao.CAMPOS_PESADOS}}
+        saida.append(dict(atual))
+    return saida
+
+
+def test_deduplicar_nao_muda_o_valor_efetivo(conn):
+    import json
+    with conn.cursor() as cur:
+        l = _lote(cur, "d", "ativo", 0)
+        seq = [
+            {"descricao": "A", "fotos": ["1"], "dados": {"v": 1}, "x": 1},
+            {"descricao": "A", "fotos": ["1"], "dados": {"v": 2}},      # só dados mudou
+            {"descricao": "B", "fotos": ["1"], "dados": {"v": 2}},      # só descrição mudou
+            {"descricao": "A", "fotos": ["1", "2"], "dados": {"v": 2}},  # volta para A: não é repetido da anterior (B)
+            {},                                                         # sem campos pesados
+        ]
+        for i, snap in enumerate(seq):
+            cur.execute(
+                "insert into leitura (lote_id, evento, hash_conteudo, status, snapshot, lida_em) values (%s, 'alterado', 'h', 'ativo', %s, now() - make_interval(secs => %s))",
+                (l, json.dumps(snap), 100 - i),
+            )
+        antes = _efetivo(cur, l)
+    conn.commit()
+    p = retencao.previa_repetidos(conn)
+    assert p["campos"]["descricao"]["n"] == 1 and p["campos"]["fotos"]["n"] == 2 and p["campos"]["dados"]["n"] == 2
+    r = retencao.deduplicar(conn, por_lote=1)
+    assert r["lotes"] == 1
+    with conn.cursor() as cur:
+        assert _efetivo(cur, l) == antes
+        cur.execute("select snapshot from leitura where lote_id = %s order by id", (l,))
+        snaps = [x["snapshot"] for x in cur.fetchall()]
+        assert snaps[1] == {"dados": {"v": 2}} and snaps[0]["x"] == 1  # outros campos intactos
+    assert retencao.previa_repetidos(conn)["bytes"] == 0  # idempotente

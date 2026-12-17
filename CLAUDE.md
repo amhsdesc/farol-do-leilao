@@ -104,6 +104,8 @@ python -m coletor catalogo               # cobertura: leiloeiros validados, que 
 python -m coletor catalogo importar ARQ --junta JUCIS-DF --uf DF   # lista oficial (CSV/XLSX/PDF)
 python -m coletor catalogo verificar     # site no ar? faz imóveis? qual plataforma?
 python -m coletor catalogo criar-fontes  # YAML para quem faz imóveis e ainda não tem fonte
+python -m coletor reter-historico        # ensaio da retenção de 90 dias (--aplicar apaga)
+python -m coletor deduplicar-historico  # ensaio: tira das leituras campos iguais à anterior, sem perda (--aplicar)
 pytest                                   # testes
 ```
 
