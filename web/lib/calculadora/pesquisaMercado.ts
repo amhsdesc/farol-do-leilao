@@ -8,6 +8,7 @@
  *  3) só então a API da Anthropic com busca na web (poucos centavos por pesquisa).
  */
 import { buscarNoChaves, MINIMO_AMOSTRAS, pareceLeilao } from "./mercadoMcp.ts";
+import { buscarNoQuintoAndar } from "./mercadoQuintoAndar.ts";
 
 export type EntradaPesquisaMercado = {
   uf: string;
@@ -27,7 +28,7 @@ export type AmostraMercado = {
 };
 
 export type ResultadoPesquisaMercado =
-  | { ok: true; precoM2Medio: number; amostras: AmostraMercado[]; observacao?: string; fonte?: "chaves-na-mao" | "ia"; guardadaEm?: string }
+  | { ok: true; precoM2Medio: number; amostras: AmostraMercado[]; observacao?: string; fonte?: "chaves-na-mao" | "quintoandar" | "ia"; guardadaEm?: string }
   | { ok: false; erro: string };
 
 const TIPOS_BUSCA: Record<string, string> = {
@@ -164,7 +165,7 @@ async function comCache(chave: string[], buscar: () => Promise<ResultadoPesquisa
         if (!r.ok) throw new NaoGuardar(r); // lançar impede que a falha vire "resposta guardada"
         return r;
       },
-      ["mercado-v4", ...chave],
+      ["mercado-v5", ...chave],
       { revalidate: TRINTA_DIAS },
     )();
   } catch (err) {
@@ -207,7 +208,21 @@ Não explique nem comente o que está fazendo. Responda SÓ com este JSON, sem t
       } satisfies ResultadoPesquisaMercado;
     }
     console.info(`[mercado] sem IA insuficiente: ${mcp.motivo}`);
-    // 2º: reserva com IA, só se houver chave configurada.
+    // 2º: listagem pública do QuintoAndar (também sem IA). Se o site recusar, desistimos sem contornar.
+    if (process.env.MERCADO_SEM_QUINTOANDAR !== "1") {
+      const qa = await buscarNoQuintoAndar(e, faixa);
+      if (qa.ok) {
+        return {
+          ok: true,
+          precoM2Medio: qa.precoM2,
+          fonte: "quintoandar",
+          amostras: qa.amostras.map((a) => ({ titulo: a.titulo, preco: a.preco, area: a.area, precoM2: a.precoM2, url: a.url })),
+          observacao: `Mediana de ${qa.total} anúncios de venda ${qa.escopo === "bairro" ? `na região de ${e.bairro}` : `em ${e.cidade}`} (QuintoAndar, preços pedidos; o site não separa sub-bairros).`,
+        } satisfies ResultadoPesquisaMercado;
+      }
+      console.info(`[mercado] QuintoAndar insuficiente: ${qa.motivo}`);
+    }
+    // 3º: reserva com IA, só se houver chave configurada.
     if (!process.env.ANTHROPIC_API_KEY || opcoes.semIA) {
       return { ok: false, erro: "Não há anúncios suficientes para estimar o preço por m² dessa região. Preencha o m² à mão, olhando anúncios do bairro." } satisfies ResultadoPesquisaMercado;
     }

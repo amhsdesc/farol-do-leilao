@@ -7,6 +7,7 @@ import { pesquisarValorMercado } from "./pesquisaMercado.ts";
 const FETCH_ORIGINAL = globalThis.fetch;
 const sempausa = async () => {};
 beforeEach(() => {
+  process.env.MERCADO_SEM_QUINTOANDAR = "1"; // QuintoAndar tem teste próprio (mercadoQuintoAndar.test.ts)
   delete process.env.MERCADO_SEM_MCP;
   process.env.ANTHROPIC_API_KEY = "chave-de-teste";
 });

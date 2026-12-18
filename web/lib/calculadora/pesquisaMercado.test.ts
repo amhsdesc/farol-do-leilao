@@ -7,6 +7,7 @@ const CHAVE_ORIGINAL = process.env.ANTHROPIC_API_KEY;
 const FETCH_ORIGINAL = globalThis.fetch;
 
 beforeEach(() => {
+  process.env.MERCADO_SEM_QUINTOANDAR = "1"; // QuintoAndar tem teste próprio (mercadoQuintoAndar.test.ts)
   process.env.ANTHROPIC_API_KEY = "chave-de-teste";
   process.env.MERCADO_SEM_MCP = "1"; // os testes abaixo cobrem só a reserva com IA; o caminho MCP está em mercadoMcp.test.ts
 });
