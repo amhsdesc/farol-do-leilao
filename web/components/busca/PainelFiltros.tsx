@@ -57,7 +57,7 @@ export function Cadeado({ tamanho = 13 }: { tamanho?: number }) {
 
 /** O que o visitante vê: os grupos de filtro, travados, e o convite para assinar. */
 export function FiltrosTravados() {
-  const grupos = ["Estado e cidade", "Banco ou vendedor", "Valor do lance", "Desconto mínimo", "Quando é o leilão", "Perfil: Airbnb, praia, turístico, universitário", "Ocupação e dívidas"];
+  const grupos = ["Estado e cidade", "Banco ou vendedor", "Valor do lance", "Desconto mínimo", "Quando é o leilão", "Perfil: Airbnb, praia, cidade litorânea, turístico, universitário", "Ocupação e dívidas"];
   return (
     <div className="painel-filtros travado">
       <div className="painel-topo">

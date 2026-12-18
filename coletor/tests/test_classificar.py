@@ -8,15 +8,20 @@ def im(**kw):
     return base
 
 
-def test_praia_por_cidade_e_bairro():
-    assert "praia" in classificar_imovel(im(cidade="Praia Grande"))
-    assert "praia" in classificar_imovel(im(uf="RJ", cidade="Rio de Janeiro", bairro="Copacabana"))
+def test_praia_por_bairro_de_orla_e_cidade_so_e_litoral():
+    # só a cidade não prova que o imóvel está perto do mar: vira "Cidade litorânea"
+    t = classificar_imovel(im(cidade="Praia Grande"))
+    assert "litoral" in t and "praia" not in t
+    t = classificar_imovel(im(uf="RJ", cidade="Rio de Janeiro", bairro="Copacabana"))
+    assert "praia" in t and "litoral" in t
     assert "praia" not in classificar_imovel(im(uf="RJ", cidade="Rio de Janeiro", bairro="Madureira"))
     assert "praia" not in classificar_imovel(im(cidade="Campinas"))
 
 
 def test_praia_por_texto_e_negacao():
-    assert "praia" in classificar_imovel(im(cidade="Campinas"), "Apartamento frente mar com 2 quartos")
+    # texto "frente mar" só vale em município litorâneo (ou com algo a até 30 km do mar)
+    assert "praia" in classificar_imovel(im(cidade="Praia Grande"), "Apartamento frente mar com 2 quartos")
+    assert "praia" not in classificar_imovel(im(cidade="Campinas"), "Apartamento frente mar com 2 quartos")
     assert "praia" not in classificar_imovel(im(cidade="Campinas"), "imóvel longe da praia, sem acesso ao mar; frente mar nao")
 
 
@@ -57,7 +62,8 @@ def test_universidade_privada_e_regioes_novas():
 
 def test_praia_cidades_novas():
     for cidade, uf in (("Maragogi", "AL"), ("Aquiraz", "CE"), ("Caucaia", "CE"), ("Camaçari", "BA"), ("Ipojuca", "PE"), ("Parnaíba", "PI"), ("Armação de Búzios", "RJ")):
-        assert "praia" in classificar_imovel(im(cidade=cidade, uf=uf)), cidade
+        t = classificar_imovel(im(cidade=cidade, uf=uf))
+        assert "litoral" in t and "praia" not in t, cidade
     assert "praia" in classificar_imovel(im(cidade="Linhares", uf="ES", bairro="Pontal do Ipiranga"))
     assert "praia" not in classificar_imovel(im(cidade="Linhares", uf="ES", bairro="Centro"))
 
@@ -101,7 +107,7 @@ def test_universitario_raio_menor_com_coordenada_de_bairro():
 def test_cada_tag_traz_o_motivo():
     from coletor.classificar import explicar_imovel
     praia = explicar_imovel(im(cidade="Maragogi", uf="AL"))
-    assert "praia" in praia and "Maragogi" in praia["praia"][0]
+    assert "praia" not in praia and "Maragogi" in praia["litoral"][0]
     lat, lon = -22.8180, -47.0690  # Unicamp
     univ = explicar_imovel(im(lat=lat + 0.01, lon=lon, geo_precisao="endereco"))
     assert "universitario" in univ and "km de" in univ["universitario"][0]
@@ -115,9 +121,9 @@ def test_cada_tag_traz_o_motivo():
 
 def test_airbnb_praia_so_pela_cidade_nao_basta():
     from coletor.classificar import explicar_imovel
-    # município litorâneo grande, sem nenhum outro fator: tem praia, mas não airbnb
+    # município litorâneo, sem coordenada precisa nem outro fator: só "cidade litorânea", não airbnb
     r = explicar_imovel(im(cidade="Pontal do Paraná", uf="PR", quartos=2))
-    assert "praia" in r and "airbnb" not in r
+    assert "litoral" in r and "praia" not in r and "airbnb" not in r
     # bairro de orla (3 pontos) basta
     orla = explicar_imovel(im(cidade="Salvador", uf="BA", bairro="Barra", quartos=2))
     assert "praia" in orla and "airbnb" in orla
@@ -129,4 +135,41 @@ def test_praia_municipio_com_sede_no_interior_so_pela_orla():
     # Ceará-Mirim (RN): a sede é no interior; a cidade sozinha não marca praia
     assert "praia" not in classificar_imovel(im(cidade="Ceará-Mirim", uf="RN", bairro="Centro"))
     assert "praia" in classificar_imovel(im(cidade="Ceará-Mirim", uf="RN", bairro="Muriú"))
-    assert "praia" in classificar_imovel(im(cidade="Ceará-Mirim", uf="RN", bairro="Centro", endereco="Rua da Praia, 10"))
+    # "Rua da Praia" sem coordenada precisa, ou com coordenada no interior, não prova nada
+    assert "praia" not in classificar_imovel(im(cidade="Ceará-Mirim", uf="RN", bairro="Centro", endereco="Rua da Praia, 10"))
+    assert "praia" not in classificar_imovel(precisa(-5.65, -35.42, uf="RN", cidade="Ceará-Mirim", bairro="Centro", endereco="Rua da Praia, 10"))
+
+
+def precisa(lat, lon, geo="endereco", **kw):
+    return im(lat=lat, lon=lon, geo_precisao=geo, **kw)
+
+
+def test_praia_confirmada_pela_distancia_ao_mar():
+    # Praia Grande/SP, a ~200 m da orla
+    t = classificar_imovel(precisa(-24.0080, -46.4130, cidade="Praia Grande"))
+    assert "praia" in t and "litoral" in t
+    # Camaçari/BA, Industrial: ~15 km do mar -> cidade litorânea, mas não praia
+    t = classificar_imovel(precisa(-12.6620, -38.3150, geo="bairro", uf="BA", cidade="Camaçari", bairro="Industrial"))
+    assert "litoral" in t and "praia" not in t
+
+
+def test_praia_nao_vale_longe_do_mar():
+    # texto "frente mar" com coordenada a centenas de km do mar (Campo Grande/MS) não marca nada
+    t = classificar_imovel(precisa(-20.4697, -54.6201, uf="MS", cidade="Campo Grande"), "apartamento frente mar")
+    assert "praia" not in t and "litoral" not in t
+    # "praia" no nome do bairro em Manaus (rio) também não
+    assert "praia" not in classificar_imovel(precisa(-3.0, -60.1, uf="AM", cidade="Manaus", bairro="Praia da Lua"))
+    # bairro de orla na lista, mas a coordenada precisa está a 60 km do mar (geocodificação errada): veto
+    assert "praia" not in classificar_imovel(precisa(-23.7, -47.0, uf="SP", cidade="Rio de Janeiro", bairro="Copacabana"))
+
+
+def test_praia_por_texto_em_cidade_litoranea_sem_coordenada_precisa():
+    t = classificar_imovel(im(uf="SP", cidade="Santos", lat=-23.96, lon=-46.33, geo_precisao="cidade"), "apartamento pé na areia")
+    assert "praia" in t and "litoral" in t
+
+
+def test_airbnb_cidade_litoranea_vale_menos_que_praia_confirmada():
+    so_cidade = classificar_imovel(im(cidade="Camaçari", uf="BA", quartos=2))
+    assert "airbnb" not in so_cidade  # 2 pontos só pela cidade, falta o resto
+    perto = classificar_imovel(precisa(-24.0080, -46.4130, cidade="Praia Grande", quartos=2))
+    assert "airbnb" in perto  # praia confirmada: 3 pontos
