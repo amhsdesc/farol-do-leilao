@@ -77,7 +77,11 @@ def via_e_numero(endereco: str | None) -> tuple[str | None, str | None]:
     Só devolve rua de verdade (rua, avenida, estrada...): 'QUADRA QR 412' não é um nome que o mapa conheça."""
     if not endereco:
         return None, None
-    primeiro = endereco.split(",")[0].strip()
+    primeiro = re.sub(r"\s+-\s+.*$", "", endereco.split(",")[0].strip())  # "RUA X 640 - BAIRRO" → "RUA X 640"
+    numero_colado = None
+    m0 = re.match(r"^(\S+\s+.+?)\s+(\d{1,5})(?:\s.*)?$", primeiro)  # "Rua Gentil de Ouro 615 Apto 107": número logo depois do nome
+    if m0 and not re.search(r"\b(?:n\.?|n[ºo°])\s*\d", endereco, flags=re.I):
+        primeiro, numero_colado = m0.group(1), m0.group(2)
     palavras = primeiro.split()
     if len(palavras) < 2:
         return None, None
@@ -89,6 +93,8 @@ def via_e_numero(endereco: str | None) -> tuple[str | None, str | None]:
     m = re.search(r"\b(?:n\.?|n[ºo°])\s*(\d{1,5})\b", endereco, flags=re.I) or re.search(r",\s*(\d{1,5})\s*(?:,|$)", endereco)
     if m and m.group(1) != "0":
         numero = m.group(1)
+    elif numero_colado and numero_colado != "0":
+        numero = numero_colado
     return f"{tipo} {nome.title()}", numero
 
 
@@ -125,3 +131,114 @@ def localidades_do_titulo(titulo: str | None, cidade: str | None, uf: str | None
         if c not in saida:
             saida.append(c)
     return saida[:2]
+
+
+# ---------------------------------------------------------------- extração do texto (título, descrição, endereço)
+
+TIPOS_VIA_RE = r"(?:Rua|R\.|Avenida|Av\.?|Travessa|Estrada|Rodovia|Alameda|Pra[çc]a|Largo|Servid[ãa]o|Beco)"
+_IMOVEL = re.compile(
+    r"\b(casa|casas|apartamento|apto|loja|sala|terreno|lote|galpao|galpão|imovel|imóvel|predio|prédio|vaga|garagem|sitio|sítio|fazenda|"
+    r"direitos?|parte|fração|fracao|comercial|edificio|edifício|cobertura|kitnet|flat|bloco|quadra|conjunto|condom[ií]nio|loteamento|"
+    r"cep|matr[ií]cula|centro novo)\b",
+    re.I,
+)
+
+
+def _sem_html(t: str) -> str:
+    t = re.sub(r"<\s*br\s*/?>|</p>|</h\d>|</li>", ". ", t, flags=re.I)
+    t = re.sub(r"<[^>]+>", " ", t)
+    return re.sub(r"\s+", " ", t.replace("&nbsp;", " ").replace("&amp;", "&")).strip()
+
+
+def _valido(nome: str | None, cidade: str | None) -> str | None:
+    if not nome:
+        return None
+    n = re.sub(r"^bairro:?\s+", "", re.sub(r"\s+", " ", nome), flags=re.I).strip(" -.,;:")
+    if len(n) < 3 or len(n) > 40 or len(n.split()) > 5 or re.search(r"\d|m²|r\$", n, re.I):
+        return None
+    if _IMOVEL.search(n) or re.match(TIPOS_VIA_RE + r"\b", n, re.I):
+        return None
+    low = sem_acento(n).lower()
+    if low in GENERICOS or (cidade and low == sem_acento(cidade).lower()):
+        return None
+    if n.upper() == n and len(n) <= 3:  # sigla (UF)
+        return None
+    return n
+
+
+def bairro_do_texto(titulo: str | None, descricao: str | None, endereco: str | None, cidade: str | None, uf: str | None) -> str | None:
+    """Bairro dito no texto, em padrões que se repetem entre leiloeiros. Sem certeza, devolve None."""
+    desc = _sem_html(descricao or "")[:1500]
+    nc = sem_acento(cidade or "").lower()
+    # 1) "Apartamento 121 - Perdizes - São Paulo/SP", "Casa 377 m² - Jardim Carioca - Rio de Janeiro - RJ"
+    for texto in (titulo, endereco):
+        if not texto:
+            continue
+        partes = [re.sub(r"/\s*[A-Za-z]{2}\s*$", "", p).strip() for p in re.split(r"\s[-–]\s|\.\s", texto.split("|")[0])]
+        for k, p in enumerate(partes):
+            if k >= 1 and nc and sem_acento(p).lower() == nc:
+                v = _valido(partes[k - 1], cidade)
+                if v:
+                    return v
+                break
+    # 2) "Bairro Araçá, Aurora/CE", "bairro Residencial Piteiras, em Pirenópolis"
+    m = re.search(r"(?i:\bbairro):?\s+([A-ZÀ-Ú][\w'À-ú ]{2,38}?)(?=\s*[,.;(\-–]|\s+(?:em|no|na|de|CEP|do|da)\b|$)", desc)
+    v = _valido(m.group(1), cidade) if m else None
+    if v:
+        return v
+    # 3) "Endereço: Rua Tucuna, 270, Perdizes, São Paulo/SP": a vírgula antes de "Cidade/UF"
+    if cidade and uf:
+        for texto in (endereco, desc):
+            m = re.search(r",\s*([^,.;]{3,40}?)\s*,\s*" + re.escape(cidade) + r"\s*[/(-]\s*" + re.escape(uf), texto or "", flags=re.I)
+            v = _valido(m.group(1), cidade) if m else None
+            if v:
+                return v
+    # 4) Santander: "RUA ONZE 100 - SETOR BREJO DO PINTO II"
+    if endereco:
+        m = re.search(r"\s-\s([^-,]+)$", endereco.strip())
+        v = _valido(m.group(1), cidade) if m else None
+        if v:
+            return v
+    # 5) Freitas: "Guarulhos-SP. Centro. Rua Felício Marcondes, 388" / "Cidade-UF. Bairro. Rua"
+    for texto in (desc, titulo or ""):
+        m = re.match(r"^[^.]{2,40}-[A-Z]{2}\.\s+([^.]{3,40})\.\s+" + TIPOS_VIA_RE, texto)
+        v = _valido(m.group(1), cidade) if m else None
+        if v:
+            return v
+    # 6) por último, nome de loteamento/condomínio/jardim citado: ainda é bem mais preciso que a cidade
+    for texto in (titulo or "", desc):
+        m = re.search(r"\b((?:Loteamento|Condom[ií]nio(?: Residencial)?|Residencial|Jardim|Vila|Parque)\s+[A-ZÀ-Ú][\w'À-ú]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ú][\w'À-ú]+){0,3})", texto)
+        if m:
+            n = re.sub(r"\s+", " ", m.group(1)).strip()
+            if len(n) <= 40 and not re.search(r"\d", n) and len(n.split()[-1]) >= 3:
+                return n
+    return None
+
+
+def endereco_do_texto(titulo: str | None, descricao: str | None, cidade: str | None = None) -> str | None:
+    """'Rua Tucuna, 270' do texto livre. Só rua de verdade (rua, avenida...); sem rua, devolve None."""
+    desc = _sem_html(descricao or "")[:2500]
+    for texto in (desc, titulo or ""):
+        m = re.search(
+            r"(?:endere[çc]o(?: completo)?[:.\s]*|\bsitu[ao]d[ao]s?\s+(?:na|no|à|a)\s+|\bn[ao]s?\s+|\b[àa]\s+|^|[-,.]\s+)(" + TIPOS_VIA_RE + r"\s+[^,;.\-–|(]{2,50}?)(?:\s*,?\s*(?:n[ºo°.]*\s*)?(\d{1,5})\b|(?=\s*[,;.\-–|(]|\s*$))",
+            texto,
+            flags=re.I,
+        )
+        if m:
+            nome = m.group(1).strip()
+            via, _ = via_e_numero(nome + ", 1")
+            if via and not re.search(r"\b(apto|bloco|lote|quadra)\b", nome, re.I):
+                num = m.group(2)
+                return f"{nome}, {num}" if num and num != "0" else nome
+    return None
+
+
+def extrair_local(titulo: str | None, descricao: str | None, endereco: str | None, bairro: str | None, cidade: str | None, uf: str | None) -> tuple[str | None, str | None]:
+    """(bairro, endereço) completando só o que falta. Nunca troca um valor que a fonte já informou."""
+    novo_bairro = bairro or bairro_do_texto(titulo, descricao, endereco, cidade, uf)
+    novo_end = endereco
+    if not endereco or len(endereco) > 100:
+        achado = endereco_do_texto(titulo, f"{endereco or ''} {descricao or ''}", cidade)
+        if achado:
+            novo_end = achado
+    return novo_bairro, novo_end

@@ -12,6 +12,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .localidade import extrair_local
 from .modelos import Lote, LoteBruto
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -638,7 +639,12 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         except (TypeError, ValueError):
             lat = lon = None
 
-    endereco = limpar(campo("endereco"))
+    cidade_lote, uf_lote = nome_lugar(campo("cidade")), uf(campo("uf"))
+    # bairro e rua que a fonte não separa em campo próprio, mas escreve no título, no endereço ou na descrição
+    bairro_lote, endereco = extrair_local(
+        limpar(bruto.titulo), limpar(bruto.descricao), limpar(campo("endereco")), nome_lugar(campo("bairro")), cidade_lote, uf_lote
+    )
+    bairro_lote = nome_lugar(bairro_lote)
     return Lote(
         id_externo=str(bruto.id_externo).strip(),
         url=limpar(bruto.url),
@@ -647,9 +653,9 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         tipo=tipo(campo("tipo"), *textos),
         modalidade=modalidade(campo("modalidade"), *textos),
         status=status(campo("status")),
-        uf=uf(campo("uf")),
-        cidade=nome_lugar(campo("cidade")),
-        bairro=nome_lugar(campo("bairro")),
+        uf=uf_lote,
+        cidade=cidade_lote,
+        bairro=bairro_lote,
         endereco=endereco,
         endereco_normalizado=endereco_normalizado(endereco),
         lat=lat,
