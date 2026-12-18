@@ -30,3 +30,43 @@ def test_lugar_no_titulo():
     assert localidades_do_titulo("Sala comercial, SRT/NORTE, Ed. Brasília Radio Center, Sala 2035, Asa Norte, Brasília/DF", "Brasília", "DF") == ["Asa Norte"]
     assert localidades_do_titulo("Vaga de garagem 12m² em Brasília/DF", "Brasília", "DF") == []   # é a própria cidade
     assert localidades_do_titulo("Casa em Gramado/RS", "Gramado", "RS") == []
+
+
+from coletor.localidade import endereco_do_texto, extrair_local  # noqa: E402
+
+
+def test_bairro_e_rua_no_titulo_de_cada_leiloeiro():
+    # Mega Leilões: "... - Bairro - Cidade - UF"
+    assert extrair_local("Casa 377 m² (privativa + comum) - Jardim Carioca - Rio de Janeiro - RJ", None, None, None, "Rio de Janeiro", "RJ")[0] == "Jardim Carioca"
+    # Grupo Lance: título "... - Bairro - Cidade/UF" e "Endereço: Rua X, 270, Bairro, Cidade/UF" na descrição
+    d = "Apartamento 121, área total de 232m². Endereço: Rua Tucuna, 270, Perdizes, São Paulo/SP, 05021-010."
+    assert extrair_local("Apartamento 121 - Perdizes - São Paulo/SP", d, None, None, "São Paulo", "SP") == ("Perdizes", "Rua Tucuna, 270")
+    # Biasi: o "endereço" é a frase inteira do anúncio
+    frase = "Casa - Nova Rio Brilhante - Rio Brilhante/MS. Rua Teresinha Basso, 797, Nova Rio Brilhante, Rio Brilhante/MS. Lance mínimo R$ 188.849,35."
+    assert extrair_local("Casa - Nova Rio Brilhante - Rio Brilhante/MS", None, frase, None, "Rio Brilhante", "MS") == ("Nova Rio Brilhante", "Rua Teresinha Basso, 797")
+    # Santander: "RUA X 615 ... - BAIRRO" (o endereço já vem bom, só falta o bairro)
+    e = "RUA ONZE 100 - SETOR BREJO DO PINTO II"
+    assert extrair_local(e, None, e, None, "Brasília", "DF") == ("SETOR BREJO DO PINTO II", e)
+    # Superbid: HTML da descrição
+    d = "<p>Endereço Completo:<br>RUA PLATINA, Nº 3 VILA SÃO JOÃO CRIXÁS/GO<br><br>Características"
+    assert extrair_local("Casa 360m² | DESOCUPADA | Vila São João/Crixás-GO", d, None, None, "Crixás", "GO") == ("Vila São João", "RUA PLATINA, 3")
+    # "Bairro X" escrito na descrição
+    d = "Terreno c/ 403m², situado na Rua Projetada, Bairro Araçá, Aurora/CE."
+    assert extrair_local("Terreno c/ 403m² - Aurora/CE", d, None, None, "Aurora", "CE")[0] == "Araçá"
+
+
+def test_nunca_troca_o_que_a_fonte_informou():
+    assert extrair_local("Casa - Vila Nova - Gramado/RS", None, "Rua A, 10", "Centro Velho", "Gramado", "RS") == ("Centro Velho", "Rua A, 10")
+
+
+def test_sem_certeza_devolve_nada():
+    # "Centro" colado na cidade, só a cidade no título, quadra do DF: nada a extrair
+    assert extrair_local("em leilão - Avenida Floriano Peixoto, 771 - Centro Novo do Maranhão/MA - Banco Bradesco S/A | Z38356", None, "Avenida Floriano Peixoto, 771", None, "Novo do Maranhão", "MA")[0] is None
+    assert extrair_local("Terreno c/ 147m² - Liberdade/MG", None, None, None, "Liberdade", "MG") == (None, None)
+    assert extrair_local("Apartamento", None, "QUADRA QR 412, N. SN, Apto 1107", None, "Brasília", "DF") == (None, "QUADRA QR 412, N. SN, Apto 1107")
+    assert endereco_do_texto("Vaga de garagem 12m² em Brasília/DF", None) is None
+
+
+def test_santander_com_numero_sem_virgula_vira_endereco():
+    assert via_e_numero("RUA BRANCA MOGLIA TAVARES 640 - POPULAR") == ("Rua Branca Moglia Tavares", "640")
+    assert via_e_numero("Rua Gentil de Ouro 615 Apto 107, Bloco 12, Jardins Campo Grande - INHOAIBA") == ("Rua Gentil De Ouro", "615")

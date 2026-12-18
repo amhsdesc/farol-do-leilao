@@ -310,6 +310,51 @@ def cmd_geocodificar(a):
     print(f"No endereço: {r['endereco']} | na rua: {r['rua']} | no bairro: {r['bairro']} | na cidade: {r['cidade']} | sem resultado: {r['falhou']} | refinados do centro da cidade para endereço/bairro: {r['refinados']}")
 
 
+def cmd_extrair_local(a):
+    """Preenche bairro e rua dos imóveis já gravados a partir do título/descrição do lote (ensaio por padrão)."""
+    from collections import Counter
+
+    from .localidade import extrair_local
+    from .normalizar import limpar, nome_lugar
+    ganho_b, ganho_e, amostra = Counter(), Counter(), []
+    mudancas: list[tuple] = []
+    with conectar() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """select i.id, i.bairro, i.endereco, i.cidade, i.uf, l.fonte_id, l.titulo, l.descricao
+                   from imovel i
+                   join lateral (select l.* from lote l where l.imovel_id = i.id and l.status in ('ativo','suspenso') order by l.id limit 1) l on true
+                   where i.bairro is null or i.endereco is null or length(i.endereco) > 100
+                   order by i.id"""
+            )
+            linhas = cur.fetchall()
+        for r in linhas:
+            bairro, endereco = extrair_local(limpar(r["titulo"]), limpar(r["descricao"]), r["endereco"], r["bairro"], r["cidade"], r["uf"])
+            bairro = nome_lugar(bairro)
+            if bairro == r["bairro"] and endereco == r["endereco"]:
+                continue
+            if bairro != r["bairro"]:
+                ganho_b[r["fonte_id"]] += 1
+            if endereco != r["endereco"]:
+                ganho_e[r["fonte_id"]] += 1
+            mudancas.append((bairro, endereco, r["id"]))
+            if len(amostra) < 25 and (len(mudancas) % 40 == 1):
+                amostra.append((r["fonte_id"], r["cidade"], bairro, endereco))
+        print(f"{len(linhas)} imóveis com bairro ou rua faltando; {len(mudancas)} seriam completados.")
+        for fonte in sorted(set(ganho_b) | set(ganho_e), key=lambda f: -(ganho_b[f] + ganho_e[f])):
+            print(f"  {fonte}: bairro +{ganho_b[fonte]} | rua +{ganho_e[fonte]}")
+        for f, c, b, e in amostra:
+            print(f"   ex. [{f}] {c}: bairro={b!r} rua={e!r}")
+        if not a.aplicar:
+            print("Ensaio: nada foi gravado. Rode com --aplicar para gravar.")
+            return
+        with conn.cursor() as cur:
+            for k in range(0, len(mudancas), 1000):
+                cur.executemany("update imovel set bairro = %s, endereco = %s, atualizado_em = now() where id = %s", mudancas[k:k + 1000])
+                conn.commit()
+        print("Gravado. Rode `python -m coletor geocodificar` para pôr esses imóveis no bairro/rua e `python -m coletor atualizar-busca`.")
+
+
 def padronizar_comitentes(conn) -> int:
     """Aplica as regras atuais de comitente aos lotes que já estão no banco (sem precisar reler os sites)."""
     from .normalizar import LEILOEIRO_INDEPENDENTE, SEM_COMITENTE, SEM_COMITENTE_JUDICIAL, comitente, comitente_final, mesmo_nome
@@ -530,6 +575,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--limite", type=int, default=100000)
     s.add_argument("--max-segundos", type=float, default=1200, help="tempo máximo da rodada (o Nominatim público aceita 1 consulta por segundo)")
     s.set_defaults(f=cmd_geocodificar)
+    s = sub.add_parser("extrair-local", help="completa bairro e rua dos imóveis já gravados a partir do título e da descrição (ensaio por padrão)")
+    s.add_argument("--aplicar", action="store_true", help="grava de verdade (sem isto, só mostra o que seria feito)")
+    s.set_defaults(f=cmd_extrair_local)
     s = sub.add_parser("reter-historico", help="troca as leituras de lotes fora do leilão há mais de N dias por um resumo (ensaio por padrão)")
     s.add_argument("--dias", type=int, default=90)
     s.add_argument("--aplicar", action="store_true", help="resume e apaga de verdade (sem isto, só mostra o que seria feito)")
