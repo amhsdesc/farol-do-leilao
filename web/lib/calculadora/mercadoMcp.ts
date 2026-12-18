@@ -9,6 +9,8 @@
  *  - são preços de anúncio (pedidos), não de venda fechada.
  */
 
+import { bairroConfere, bairroParaBusca } from "./bairros.ts";
+
 export type TipoBuscaMcp = { propertyType: string };
 
 const URL_MCP = "https://www.chavesnamao.com.br/api/mcp/";
@@ -24,8 +26,10 @@ const TIPOS_MCP: Record<string, string> = {
 };
 
 /** Quantos anúncios do próprio bairro (ou da cidade, sem bairro) precisamos para confiar na mediana. */
-export const MINIMO_BAIRRO = 5;
-export const MINIMO_CIDADE = 8;
+/** Nunca devolver estimativa com 1 ou 2 anúncios: o mínimo vale para qualquer fonte (MCP, portais, IA). */
+export const MINIMO_AMOSTRAS = 3;
+export const MINIMO_BAIRRO = MINIMO_AMOSTRAS;
+export const MINIMO_CIDADE = 5;
 const MAX_PAGINAS = 4;
 const PAUSA_MS = 1100; // ≤ 1 requisição/s, bem abaixo do limite de 60/min
 
@@ -35,30 +39,7 @@ export type ResultadoMcp =
   | { ok: true; precoM2: number; amostras: AnuncioMcp[]; total: number; escopo: "bairro" | "cidade" }
   | { ok: false; motivo: string };
 
-export function normalizar(t: string): string {
-  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-/**
- * Jeitos de escrever o mesmo bairro. "Sul (Águas Claras)" nos nossos dados é "Águas Claras Sul" nos portais.
- * O nome solto ("Sul") só vale quando não há cidade entre parênteses: senão casaria com "Sul (Taguatinga)".
- */
-export function variantesBairro(procurado: string): string[] {
-  const m = procurado.match(/^(.*?)\s*\((.*?)\)\s*$/);
-  const base = m ? m[1] : procurado;
-  const pai = m ? m[2] : "";
-  const todas = pai ? [procurado, `${pai} ${base}`, `${base} ${pai}`] : [procurado];
-  return [...new Set(todas.map(normalizar).filter(Boolean))];
-}
-
-/** "Taguatinga Sul (Taguatinga)" casa com "Taguatinga Sul"; "Asa Norte" NÃO casa com "Samambaia Norte". */
-export function bairroConfere(procurado: string, doAnuncio: string): boolean {
-  const alvos = variantesBairro(procurado);
-  if (!alvos.length) return false;
-  const inteiro = normalizar(doAnuncio);
-  const antesDoParenteses = normalizar(doAnuncio.replace(/\(.*?\)/g, ""));
-  return alvos.some((a) => a === inteiro || a === antesDoParenteses);
-}
+export { bairroConfere, bairroParaBusca, normalizar, variantesBairro } from "./bairros.ts";
 
 export function mediana(valores: number[]): number {
   const v = [...valores].sort((a, b) => a - b);
@@ -127,7 +108,7 @@ export async function buscarNoChaves(
         transaction: "venda", propertyType, city: e.cidade, state: e.uf.toUpperCase(),
         minArea: faixa.min, maxArea: faixa.max,
       };
-      if (comBairro) filtros.neighborhood = e.bairro;
+      if (comBairro) filtros.neighborhood = bairroParaBusca(e.bairro!);
       const resp = await rpc(
         { jsonrpc: "2.0", id: 10 + pagina, method: "tools/call", params: { name: "search_realty_listings", arguments: { filters: filtros, page: pagina, pageSize: 15 } } },
         sessao,

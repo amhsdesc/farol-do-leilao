@@ -7,7 +7,7 @@
  *     BAIRRO pedido (ou da cidade, quando não há bairro);
  *  3) só então a API da Anthropic com busca na web (poucos centavos por pesquisa).
  */
-import { buscarNoChaves, pareceLeilao } from "./mercadoMcp.ts";
+import { buscarNoChaves, MINIMO_AMOSTRAS, pareceLeilao } from "./mercadoMcp.ts";
 
 export type EntradaPesquisaMercado = {
   uf: string;
@@ -185,7 +185,7 @@ export async function pesquisarValorMercado(e: EntradaPesquisaMercado, opcoes: O
   const local = [e.bairro, e.cidade, e.uf].filter(Boolean).join(", ");
   const faixa = faixaDeArea(e.area);
 
-  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no máximo 2 buscas), ignore aluguel, leilão, venda direta de banco e outliers.
+  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no mínimo 3; no máximo 2 buscas), ignore aluguel, leilão, venda direta de banco e outliers.
 Não explique nem comente o que está fazendo. Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavras):
 \`\`\`json
 {"amostras":[{"titulo":"...","preco":0,"area":0,"url":"https://..."}],"observacao":"opcional, 1 frase curta"}
@@ -244,7 +244,7 @@ async function buscarNaWeb(prompt: string): Promise<ResultadoPesquisaMercado> {
     }
     if (!json && texto.trim()) {
       const parciais = recuperarAmostras(texto);
-      if (parciais.length >= 3) {
+      if (parciais.length >= MINIMO_AMOSTRAS) {
         console.info(`[mercado] resposta cortada: aproveitei ${parciais.length} anúncios completos`);
         json = { amostras: parciais, observacao: "Resposta parcial: poucos anúncios, confira o valor." };
       }
@@ -279,8 +279,9 @@ async function buscarNaWeb(prompt: string): Promise<ResultadoPesquisaMercado> {
           ? Math.round((amostras.reduce((s, a) => s + a.precoM2, 0) / amostras.length) * 100) / 100
           : 0;
 
-    if (!precoM2Medio || !amostras.length) {
-      return { ok: false, erro: "Não encontrei anúncios parecidos o bastante para estimar um preço por m². Tente com outra cidade ou bairro." };
+    // Um ou dois anúncios não são estimativa: são coincidência. Exige o mínimo, como o caminho sem IA.
+    if (!precoM2Medio || amostras.length < MINIMO_AMOSTRAS) {
+      return { ok: false, erro: `Encontrei menos de ${MINIMO_AMOSTRAS} anúncios parecidos, pouco para estimar um preço por m². Preencha o m² à mão ou tente outro bairro.` };
     }
     return { ok: true, precoM2Medio, amostras, observacao: typeof json.observacao === "string" ? json.observacao : undefined };
   } catch (err) {

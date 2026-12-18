@@ -3,6 +3,7 @@
 import { acesso } from "@/lib/acesso";
 import { consulta } from "@/lib/db";
 import { resumo } from "@/lib/consultas";
+import { bairroDoEndereco } from "./bairros.ts";
 import { pesquisarValorMercado, type EntradaPesquisaMercado, type ResultadoPesquisaMercado } from "./pesquisaMercado.ts";
 
 const POR_PESSOA_DIA = 20;
@@ -98,7 +99,7 @@ export async function pesquisarMercadoAssinante(e: EntradaPesquisaMercado & { im
     entrada = {
       uf: im.uf ?? entrada.uf,
       cidade: im.cidade ?? entrada.cidade,
-      bairro: im.bairro || null,
+      bairro: im.bairro?.trim() || bairroDoEndereco(im.endereco, im.cidade) || null,
       tipo: im.tipo,
       area: im.area ?? entrada.area,
       quartos: im.quartos ?? entrada.quartos,
