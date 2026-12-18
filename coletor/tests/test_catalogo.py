@@ -133,9 +133,20 @@ def test_catalogo_do_projeto_e_consistente():
     ids = [l["id"] for l in leiloeiros]
     assert len(ids) == len(set(ids))
     fontes = registro.carregar()
-    for x in leiloeiros + comitentes:
-        assert not x["fonte_id"] or x["fonte_id"] in fontes, x["id"]
+    for x in leiloeiros:
+        assert not x["fonte_id"] or cat.tem_fonte(x["fonte_id"], fontes), x["id"]
+    for x in comitentes:
+        assert not x["fonte_id"] or cat.tem_fonte(x["fonte_id"], fontes, familia=True), x["id"]
     ids_l = set(ids)
     for c in comitentes:
         for lid in filter(None, c["leiloeiros"].split("|")):
             assert lid in ids_l, (c["id"], lid)
+
+
+def test_tem_fonte_familia_so_para_comitente():
+    ids = {"caixa-df", "caixa-sp", "ademir-miguel-correa-2"}
+    assert cat.tem_fonte("caixa-df", ids)
+    assert not cat.tem_fonte("caixa", ids)
+    assert cat.tem_fonte("caixa", ids, familia=True)
+    assert not cat.tem_fonte("ademir-miguel-correa", ids)  # outro leiloeiro: não conta como família
+    assert not cat.tem_fonte("", ids, familia=True)
