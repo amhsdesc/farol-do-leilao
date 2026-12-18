@@ -102,7 +102,7 @@ async function perguntar(prompt: string): Promise<{ texto: string; parou: string
         model: process.env.ANTHROPIC_MODELO_MERCADO || process.env.MODELO_LLM || "claude-haiku-5-5",
         // 4.000 ainda faltava em produção (18/12/2026: o raciocínio + 2 buscas consumiam tudo antes do JSON fechar)
         max_tokens: 8000,
-        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 2 }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
         messages: mensagens,
       }),
       signal: AbortSignal.timeout(50_000),
@@ -186,8 +186,16 @@ export async function pesquisarValorMercado(e: EntradaPesquisaMercado, opcoes: O
   const local = [e.bairro, e.cidade, e.uf].filter(Boolean).join(", ");
   const faixa = faixaDeArea(e.area);
 
-  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no mínimo 3; no máximo 2 buscas), ignore aluguel, leilão, venda direta de banco e outliers.
-Não explique nem comente o que está fazendo. Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavras):
+  const quartos = e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : "";
+  // Roteiro por portal: cada busca mira um grupo de portais, para a IA não gastar as buscas num site só.
+  // A leitura é da própria ferramenta de busca da API; o nosso código nunca abre esses sites.
+  const prompt = `Reúna anúncios de VENDA de ${tipoBusca} em ${local}, Brasil, com ${faixa.min} a ${faixa.max} m²${quartos}.
+Faça até 3 buscas, uma por grupo de portais, nesta ordem, e pare quando tiver 5 anúncios completos (mínimo 3):
+1) ZAP Imóveis e Viva Real: ${tipoBusca} à venda ${local} zapimoveis.com.br vivareal.com.br
+2) OLX e Imovelweb: ${tipoBusca} à venda ${local} olx.com.br imovelweb.com.br
+3) QuintoAndar ou Loft: só se as anteriores não fecharem 3 anúncios.
+Só vale anúncio com preço e área (m²) legíveis no resultado da busca, sem abrir nem adivinhar nada; anúncio sem um dos dois, ignore. Ignore aluguel, leilão, venda direta de banco, anúncios repetidos (mesmo imóvel em dois portais conta uma vez) e valores fora do padrão.
+Não explique nem comente o que está fazendo. Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavras, "url" é o link do anúncio):
 \`\`\`json
 {"amostras":[{"titulo":"...","preco":0,"area":0,"url":"https://..."}],"observacao":"opcional, 1 frase curta"}
 \`\`\``;
@@ -277,8 +285,15 @@ async function buscarNaWeb(prompt: string): Promise<ResultadoPesquisaMercado> {
       };
     }
 
+    const vistas = new Set<string>();
     const amostras: AmostraMercado[] = (json.amostras ?? [])
       .map((a) => a as Record<string, unknown>)
+      .filter((a) => {
+        const chave = typeof a.url === "string" ? a.url.split("?")[0] : `${a.preco}|${a.area}`;
+        if (vistas.has(chave)) return false;
+        vistas.add(chave);
+        return true;
+      })
       .filter((a) => typeof a.preco === "number" && typeof a.area === "number" && a.area > 0 && !pareceLeilao(`${a.titulo} ${a.url}`))
       .map((a) => ({
         titulo: String(a.titulo ?? "Anúncio"),
