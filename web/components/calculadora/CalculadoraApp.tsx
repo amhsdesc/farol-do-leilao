@@ -155,7 +155,7 @@ export default function CalculadoraApp({ prefill, pesquisaMercadoDisponivel }: {
     setBuscandoMercado(true);
     setErroMercado("");
     setAmostrasMercado(null);
-    const r = await pesquisarMercadoAssinante({ uf, cidade, bairro: bairro || undefined, tipo, area: n(area) });
+    const r = await pesquisarMercadoAssinante({ uf, cidade, bairro: bairro || undefined, tipo, area: n(area), imovelId: prefill.imovelId });
     setBuscandoMercado(false);
     if (!r.ok) {
       setErroMercado(r.erro);
@@ -164,7 +164,11 @@ export default function CalculadoraApp({ prefill, pesquisaMercadoDisponivel }: {
     setModoMercado("m2");
     setM2(String(r.precoM2Medio));
     setAmostrasMercado(r.amostras);
-    setObservacaoMercado(r.observacao ?? "");
+    setObservacaoMercado(
+      [r.observacao, r.guardadaEm ? `Pesquisa de ${new Date(r.guardadaEm).toLocaleDateString("pt-BR")}, guardada para este imóvel.` : ""]
+        .filter(Boolean)
+        .join(" "),
+    );
   }
 
   return (

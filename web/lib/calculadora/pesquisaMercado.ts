@@ -7,7 +7,7 @@
  *     BAIRRO pedido (ou da cidade, quando não há bairro);
  *  3) só então a API da Anthropic com busca na web (poucos centavos por pesquisa).
  */
-import { buscarNoChaves, pareceLeilao } from "./mercadoMcp.ts";
+import { buscarNoChaves, MINIMO_AMOSTRAS, pareceLeilao } from "./mercadoMcp.ts";
 
 export type EntradaPesquisaMercado = {
   uf: string;
@@ -27,7 +27,7 @@ export type AmostraMercado = {
 };
 
 export type ResultadoPesquisaMercado =
-  | { ok: true; precoM2Medio: number; amostras: AmostraMercado[]; observacao?: string; fonte?: "chaves-na-mao" | "ia" }
+  | { ok: true; precoM2Medio: number; amostras: AmostraMercado[]; observacao?: string; fonte?: "chaves-na-mao" | "ia"; guardadaEm?: string }
   | { ok: false; erro: string };
 
 const TIPOS_BUSCA: Record<string, string> = {
@@ -62,6 +62,23 @@ function extrairJson(texto: string): unknown {
   throw new Error("resposta sem JSON válido");
 }
 
+/**
+ * Resposta cortada no meio (stop_reason=max_tokens): o JSON não fecha, mas os anúncios já escritos estão inteiros.
+ * Aproveita cada anúncio completo (com preço e área) em vez de jogar fora uma pesquisa já paga.
+ */
+export function recuperarAmostras(texto: string): unknown[] {
+  const achados: unknown[] = [];
+  for (const m of texto.matchAll(/\{[^{}]*\}/g)) {
+    try {
+      const o = JSON.parse(m[0]) as Record<string, unknown>;
+      if (typeof o.preco === "number" && typeof o.area === "number" && o.area > 0) achados.push(o);
+    } catch {
+      /* objeto incompleto: ignora */
+    }
+  }
+  return achados;
+}
+
 type RespostaMercado = { amostras?: unknown[]; precoM2Medio?: number; observacao?: string };
 
 class FalhaDefinitiva extends Error {}
@@ -82,8 +99,8 @@ async function perguntar(prompt: string): Promise<{ texto: string; parou: string
       },
       body: JSON.stringify({
         model: process.env.ANTHROPIC_MODELO_MERCADO || process.env.MODELO_LLM || "claude-haiku-5-5",
-        // 1.500 faltava: as buscas e o raciocínio consumiam tudo antes do JSON (stop_reason=max_tokens, cobrado e sem resposta)
-        max_tokens: 4000,
+        // 4.000 ainda faltava em produção (18/12/2026: o raciocínio + 2 buscas consumiam tudo antes do JSON fechar)
+        max_tokens: 8000,
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 2 }],
         messages: mensagens,
       }),
@@ -157,7 +174,9 @@ async function comCache(chave: string[], buscar: () => Promise<ResultadoPesquisa
   }
 }
 
-export async function pesquisarValorMercado(e: EntradaPesquisaMercado): Promise<ResultadoPesquisaMercado> {
+export type OpcoesPesquisaMercado = { semIA?: boolean };
+
+export async function pesquisarValorMercado(e: EntradaPesquisaMercado, opcoes: OpcoesPesquisaMercado = {}): Promise<ResultadoPesquisaMercado> {
   if (!e.uf || !e.cidade || !e.area || e.area <= 0) {
     return { ok: false, erro: "Informe estado, cidade e área do imóvel para pesquisar." };
   }
@@ -166,8 +185,8 @@ export async function pesquisarValorMercado(e: EntradaPesquisaMercado): Promise<
   const local = [e.bairro, e.cidade, e.uf].filter(Boolean).join(", ");
   const faixa = faixaDeArea(e.area);
 
-  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no máximo 2 buscas), ignore aluguel, leilão, venda direta de banco e outliers.
-Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavras):
+  const prompt = `Busque anúncios de VENDA de ${tipoBusca} em ${local}, Brasil (Viva Real, ZAP, Imovelweb, OLX, QuintoAndar), com ${faixa.min} a ${faixa.max} m²${e.quartos ? ` e cerca de ${e.quartos} quarto(s)` : ""}. Reúna 4 a 6 anúncios (no mínimo 3; no máximo 2 buscas), ignore aluguel, leilão, venda direta de banco e outliers.
+Não explique nem comente o que está fazendo. Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavras):
 \`\`\`json
 {"amostras":[{"titulo":"...","preco":0,"area":0,"url":"https://..."}],"observacao":"opcional, 1 frase curta"}
 \`\`\``;
@@ -189,8 +208,8 @@ Responda SÓ com este JSON, sem texto antes ou depois (título com até 6 palavr
     }
     console.info(`[mercado] sem IA insuficiente: ${mcp.motivo}`);
     // 2º: reserva com IA, só se houver chave configurada.
-    if (!process.env.ANTHROPIC_API_KEY) {
-      return { ok: false, erro: "Não há anúncios suficientes para estimar o preço por m² dessa região." } satisfies ResultadoPesquisaMercado;
+    if (!process.env.ANTHROPIC_API_KEY || opcoes.semIA) {
+      return { ok: false, erro: "Não há anúncios suficientes para estimar o preço por m² dessa região. Preencha o m² à mão, olhando anúncios do bairro." } satisfies ResultadoPesquisaMercado;
     }
     const r = await buscarNaWeb(prompt);
     return r.ok ? { ...r, fonte: "ia" as const } : r;
@@ -223,6 +242,13 @@ async function buscarNaWeb(prompt: string): Promise<ResultadoPesquisaMercado> {
         await new Promise((r) => setTimeout(r, 1500));
       }
     }
+    if (!json && texto.trim()) {
+      const parciais = recuperarAmostras(texto);
+      if (parciais.length >= MINIMO_AMOSTRAS) {
+        console.info(`[mercado] resposta cortada: aproveitei ${parciais.length} anúncios completos`);
+        json = { amostras: parciais, observacao: "Resposta parcial: poucos anúncios, confira o valor." };
+      }
+    }
     if (!json) {
       return {
         ok: false,
@@ -253,8 +279,9 @@ async function buscarNaWeb(prompt: string): Promise<ResultadoPesquisaMercado> {
           ? Math.round((amostras.reduce((s, a) => s + a.precoM2, 0) / amostras.length) * 100) / 100
           : 0;
 
-    if (!precoM2Medio || !amostras.length) {
-      return { ok: false, erro: "Não encontrei anúncios parecidos o bastante para estimar um preço por m². Tente com outra cidade ou bairro." };
+    // Um ou dois anúncios não são estimativa: são coincidência. Exige o mínimo, como o caminho sem IA.
+    if (!precoM2Medio || amostras.length < MINIMO_AMOSTRAS) {
+      return { ok: false, erro: `Encontrei menos de ${MINIMO_AMOSTRAS} anúncios parecidos, pouco para estimar um preço por m². Preencha o m² à mão ou tente outro bairro.` };
     }
     return { ok: true, precoM2Medio, amostras, observacao: typeof json.observacao === "string" ? json.observacao : undefined };
   } catch (err) {

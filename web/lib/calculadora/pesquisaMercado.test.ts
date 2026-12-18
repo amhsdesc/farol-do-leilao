@@ -1,7 +1,7 @@
 // Rodar: node --experimental-strip-types --test lib/calculadora/pesquisaMercado.test.ts
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { mercadoConfigurado, pesquisarValorMercado } from "./pesquisaMercado.ts";
+import { mercadoConfigurado, pesquisarValorMercado, recuperarAmostras } from "./pesquisaMercado.ts";
 
 const CHAVE_ORIGINAL = process.env.ANTHROPIC_API_KEY;
 const FETCH_ORIGINAL = globalThis.fetch;
@@ -55,7 +55,8 @@ test("extrai o bloco json da resposta e calcula a média quando ela não vem pro
 {
   "amostras": [
     {"titulo": "Apto 58m² Setor Bueno", "preco": 350000, "area": 58, "precoM2": 6034.48, "url": "https://exemplo.com/1"},
-    {"titulo": "Apto 62m² Setor Bueno", "preco": 380000, "area": 62, "precoM2": 6129.03, "url": "https://exemplo.com/2"}
+    {"titulo": "Apto 62m² Setor Bueno", "preco": 380000, "area": 62, "precoM2": 6129.03, "url": "https://exemplo.com/2"},
+    {"titulo": "Apto 60m² Setor Bueno", "preco": 365000, "area": 60, "precoM2": 6083.33, "url": "https://exemplo.com/3"}
   ],
   "precoM2Medio": 6081.76,
   "observacao": "poucos anúncios recentes na região"
@@ -66,13 +67,13 @@ test("extrai o bloco json da resposta e calcula a média quando ela não vem pro
   assert.equal(r.ok, true);
   if (!r.ok) return;
   assert.equal(r.precoM2Medio, 6081.76);
-  assert.equal(r.amostras.length, 2);
+  assert.equal(r.amostras.length, 3);
   assert.equal(r.observacao, "poucos anúncios recentes na região");
 });
 
 test("sem precoM2Medio explícito, calcula a média das amostras", async () => {
   globalThis.fetch = (async () => respostaAnthropic(`\`\`\`json
-{"amostras": [{"titulo": "A", "preco": 200000, "area": 50}, {"titulo": "B", "preco": 300000, "area": 60}]}
+{"amostras": [{"titulo": "A", "preco": 200000, "area": 50}, {"titulo": "B", "preco": 300000, "area": 60}, {"titulo": "C", "preco": 225000, "area": 50}]}
 \`\`\``)) as typeof fetch;
   const r = await pesquisarValorMercado({ uf: "SP", cidade: "Campinas", tipo: "casa", area: 55 });
   assert.equal(r.ok, true);
@@ -112,13 +113,46 @@ test("resposta cortada (já gastou tokens): NÃO tenta de novo, devolve erro ami
   assert.equal(r.ok, false);
 });
 
+test("recuperarAmostras: aproveita só os anúncios inteiros de um JSON cortado", () => {
+  const cortado = '```json\n{"amostras":[{"titulo":"A","preco":300000,"area":50,"url":"https://x/1"},{"titulo":"B","preco":420000,"area":70},{"titulo":"C","preco":5';
+  const r = recuperarAmostras(cortado) as { titulo: string }[];
+  assert.deepEqual(r.map((a) => a.titulo), ["A", "B"]);
+  assert.deepEqual(recuperarAmostras("sem json nenhum"), []);
+});
+
+test("resposta cortada com 3+ anúncios inteiros (max_tokens): aproveita, sem nova chamada", async () => {
+  let chamadas = 0;
+  globalThis.fetch = (async () => {
+    chamadas++;
+    return respostaAnthropic('```json\n{"amostras":[{"titulo":"A","preco":300000,"area":50},{"titulo":"B","preco":420000,"area":70},{"titulo":"C","preco":330000,"area":55},{"titulo":"D","preco":4');
+  }) as typeof fetch;
+  const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 });
+  assert.equal(chamadas, 1);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.amostras.length, 3);
+    assert.match(r.observacao ?? "", /parcial/i);
+  }
+});
+
+test("semIA: depois de falhas repetidas não chama a Anthropic", async () => {
+  let chamou = false;
+  globalThis.fetch = (async () => {
+    chamou = true;
+    throw new Error("não deveria chamar");
+  }) as typeof fetch;
+  const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 }, { semIA: true });
+  assert.equal(r.ok, false);
+  assert.equal(chamou, false);
+});
+
 test("API sobrecarregada (529): tenta uma segunda vez, pois ainda não gastou tokens", async () => {
   let chamadas = 0;
   globalThis.fetch = (async () => {
     chamadas++;
     return chamadas === 1
       ? ({ ok: false, status: 529, text: async () => "" } as Response)
-      : respostaAnthropic('```json\n{"amostras": [{"titulo": "A", "preco": 300000, "area": 50}]}\n```');
+      : respostaAnthropic('```json\n{"amostras": [{"titulo":"A","preco":300000,"area":50},{"titulo":"B","preco":320000,"area":52},{"titulo":"C","preco":310000,"area":51}]}\n```');
   }) as typeof fetch;
   const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 });
   assert.equal(chamadas, 2);
@@ -127,7 +161,7 @@ test("API sobrecarregada (529): tenta uma segunda vez, pois ainda não gastou to
 
 test("texto com chaves antes do JSON final: usa o último bloco válido", async () => {
   globalThis.fetch = (async () =>
-    respostaAnthropic('Vou buscar {em portais}.\n```json\n{"amostras": [{"titulo": "A", "preco": 240000, "area": 40}], "precoM2Medio": 6000}\n```')) as typeof fetch;
+    respostaAnthropic('Vou buscar {em portais}.\n```json\n{"amostras": [{"titulo": "A", "preco": 240000, "area": 40},{"titulo": "B", "preco": 250000, "area": 41},{"titulo": "C", "preco": 245000, "area": 40}], "precoM2Medio": 6000}\n```')) as typeof fetch;
   const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 });
   assert.equal(r.ok, true);
 });
@@ -156,7 +190,7 @@ test("pause_turn: reenvia o que veio e continua até ter o JSON (sem gastar uma 
       ok: true,
       json: async () => ({
         stop_reason: "end_turn",
-        content: [{ type: "text", text: '```json\n{"amostras":[{"titulo":"A","preco":300000,"area":60,"url":"https://x/1"}]}\n```' }],
+        content: [{ type: "text", text: '```json\n{"amostras":[{"titulo":"A","preco":300000,"area":60,"url":"https://x/1"},{"titulo":"B","preco":310000,"area":61},{"titulo":"C","preco":305000,"area":60}]}\n```' }],
       }),
     } as Response;
   }) as typeof fetch;
