@@ -426,6 +426,31 @@ def cmd_classificar(a):
     print("Busca atualizada.")
 
 
+# US$ por milhão de tokens (entrada, saída). Fonte: página de preços da API da Anthropic; confira se mudar de modelo.
+PRECOS_LLM = {"claude-haiku-5-5": (0.10, 0.50), "claude-haiku-4-5": (1.00, 5.00)}
+
+
+def cmd_custo_llm(a):
+    with conectar() as conn, conn.cursor() as cur:
+        migrar(conn)
+        cur.execute(
+            """select origem, modelo, sum(chamadas) chamadas, sum(tokens_entrada) ent, sum(tokens_saida) sai, min(dia) desde
+               from llm_uso_tokens where dia >= (now() at time zone 'America/Sao_Paulo')::date - %s
+               group by 1, 2 order by 1, 2""", (a.dias,))
+        linhas = cur.fetchall()
+    if not linhas:
+        print(f"Nada registrado nos últimos {a.dias} dias (o registro começa depois que o PR dos tokens entra no ar).")
+        return
+    total = 0.0
+    for r in linhas:
+        pe, ps = PRECOS_LLM.get(r["modelo"], (None, None))
+        usd = (r["ent"] * pe + r["sai"] * ps) / 1_000_000 if pe is not None else None
+        total += usd or 0
+        custo = f"US$ {usd:.4f} (R$ {usd * a.cambio:.2f})" if usd is not None else "modelo sem preço na tabela PRECOS_LLM"
+        print(f"{r['origem']:8} {r['modelo']:18} {r['chamadas']:>7} chamadas | {r['ent']:>11,} tokens de entrada | {r['sai']:>9,} de saída | {custo}")
+    print(f"Total: US$ {total:.4f} (R$ {total * a.cambio:.2f}) desde {min(r['desde'] for r in linhas)}")
+
+
 def cmd_referencia_universidades(a):
     from .referencia_osm import gerar
     n = gerar(a.saida)
@@ -451,6 +476,10 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="comando", required=True)
     sub.add_parser("migrar", help="cria/atualiza as tabelas do banco").set_defaults(f=cmd_migrar)
     sub.add_parser("fontes", help="lista as fontes e o estado de cada uma").set_defaults(f=cmd_fontes)
+    s = sub.add_parser("custo-llm", help="custo real da IA (tokens registrados) por origem e modelo")
+    s.add_argument("--dias", type=int, default=30)
+    s.add_argument("--cambio", type=float, default=5.15, help="R$ por US$ (padrão 5,15)")
+    s.set_defaults(f=cmd_custo_llm)
     sub.add_parser("atualizar-busca", help="refaz a tabela pronta da busca").set_defaults(f=cmd_atualizar_busca)
     s = sub.add_parser("coletar", help="coleta uma ou mais fontes")
     s.add_argument("ids", nargs="*")
