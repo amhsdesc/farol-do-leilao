@@ -307,7 +307,7 @@ def cmd_geocodificar(a):
     from .geocodificar import Geocodificador
     with conectar() as conn:
         r = Geocodificador(conn).executar(a.limite, a.max_segundos)
-    print(f"No endereço: {r['endereco']} | no bairro: {r['bairro']} | na cidade: {r['cidade']} | sem resultado: {r['falhou']} | refinados do centro da cidade para endereço/bairro: {r['refinados']}")
+    print(f"No endereço: {r['endereco']} | na rua: {r['rua']} | no bairro: {r['bairro']} | na cidade: {r['cidade']} | sem resultado: {r['falhou']} | refinados do centro da cidade para endereço/bairro: {r['refinados']}")
 
 
 def padronizar_comitentes(conn) -> int:
