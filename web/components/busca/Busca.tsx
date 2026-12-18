@@ -15,7 +15,7 @@ type Props = {
   assinante: boolean;
   opcoes: Opcoes | null;
   filtrosIniciais: Filtros;
-  totais: { imoveis: number; fontes: number };
+  totais: { imoveis: number; fontes: number; analisados: number; desde: string | null };
 };
 
 type Lista = { itens: ItemBusca[]; total: number; pagina: number; por_pagina: number };
@@ -155,7 +155,9 @@ export default function Busca({ assinante, opcoes, filtrosIniciais, totais }: Pr
         </div>
         <BuscaLugar onEscolher={(b) => setEnquadrar({ bbox: b, chave: Date.now() })} />
         <p className="heroi-numeros num">
-          {(totalFiltrado === null ? totais.imoveis : totalFiltrado + semLocal).toLocaleString("pt-BR")} imóveis · mais de 900 leiloeiros mapeados
+          {totalFiltrado === null
+            ? `${totais.analisados.toLocaleString("pt-BR")} imóveis analisados${totais.desde ? ` desde ${totais.desde}` : ""} · ${totais.imoveis.toLocaleString("pt-BR")} em leilão agora`
+            : `${(totalFiltrado + semLocal).toLocaleString("pt-BR")} imóveis neste filtro · ${totais.analisados.toLocaleString("pt-BR")} já analisados`}
         </p>
       </section>
 
