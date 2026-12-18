@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BotaoAlerta from "@/components/alertas/BotaoAlerta";
 import { contarFiltros, ORDENS, paraUrl, type Filtros } from "@/lib/busca/filtros";
 import type { ItemBusca } from "@/lib/consultas";
-import { area, reais } from "@/lib/formato";
+import { area, maisDe, reais } from "@/lib/formato";
 import BuscaLugar from "./BuscaLugar";
 import CardImovel, { quandoLeilao, tituloCurto } from "./CardImovel";
 import MapaBusca, { type Bbox, type PontoCompacto } from "./MapaBusca";
@@ -15,7 +15,7 @@ type Props = {
   assinante: boolean;
   opcoes: Opcoes | null;
   filtrosIniciais: Filtros;
-  totais: { imoveis: number; fontes: number; analisados: number; desde: string | null };
+  totais: { imoveis: number; fontes: number; analisados: number };
 };
 
 type Lista = { itens: ItemBusca[]; total: number; pagina: number; por_pagina: number };
@@ -156,8 +156,8 @@ export default function Busca({ assinante, opcoes, filtrosIniciais, totais }: Pr
         <BuscaLugar onEscolher={(b) => setEnquadrar({ bbox: b, chave: Date.now() })} />
         <p className="heroi-numeros num">
           {totalFiltrado === null
-            ? `${totais.analisados.toLocaleString("pt-BR")} imóveis analisados${totais.desde ? ` desde ${totais.desde}` : ""} · ${totais.imoveis.toLocaleString("pt-BR")} em leilão agora`
-            : `${(totalFiltrado + semLocal).toLocaleString("pt-BR")} imóveis neste filtro · ${totais.analisados.toLocaleString("pt-BR")} já analisados`}
+            ? `${maisDe(totais.analisados)} imóveis analisados, ${totais.imoveis.toLocaleString("pt-BR")} em leilão agora`
+            : `${(totalFiltrado + semLocal).toLocaleString("pt-BR")} imóveis neste filtro · ${maisDe(totais.analisados)} já analisados`}
         </p>
       </section>
 

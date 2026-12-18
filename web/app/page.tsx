@@ -11,10 +11,6 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<R
   const sp = await searchParams;
   const { filtros } = aplicarAcesso(lerFiltros(sp), assinante);
   const [t, opcoes] = await Promise.all([totais(), assinante ? opcoesFiltro() : Promise.resolve(null)]);
-  // "setembro de 2026": mês da primeira coleta (o contador conta o que o Farol já leu desde então).
-  const desde = t?.desde
-    ? new Date(t.desde).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })
-    : null;
   return (
     <main className="inicio">
       {sp.bemvindo && assinante && (
@@ -26,7 +22,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<R
         assinante={assinante}
         opcoes={opcoes}
         filtrosIniciais={filtros}
-        totais={{ imoveis: t?.imoveis ?? 0, fontes: t?.fontes ?? 0, analisados: t?.analisados ?? 0, desde }}
+        totais={{ imoveis: t?.imoveis ?? 0, fontes: t?.fontes ?? 0, analisados: t?.analisados ?? 0 }}
       />
     </main>
   );
