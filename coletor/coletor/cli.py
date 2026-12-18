@@ -420,8 +420,10 @@ def cmd_classificar(a):
         print(f"{padronizar_comitentes(conn)} lotes com comitente padronizado")
         print(f"{padronizar_cidades(conn)} imóveis com o nome da cidade padronizado")
         r = Classificador(conn).executar(a.limite)
+        atualizar_busca(conn)  # a busca do site lê uma cópia pronta: sem isto as tags novas só aparecem na próxima coleta
     print(f"{r['imoveis']} imóveis lidos, {r['alterados']} com tags novas | airbnb: {r['airbnb']} | praia: {r['praia']} | "
-          f"turístico: {r['turistico']} | universitário: {r['universitario']}")
+          f"cidade litorânea: {r['litoral']} | turístico: {r['turistico']} | universitário: {r['universitario']}")
+    print("Busca atualizada.")
 
 
 def cmd_referencia_universidades(a):
