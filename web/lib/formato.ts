@@ -17,6 +17,13 @@ export const diaMes = (v: string | Date | null | undefined) => (v ? data.format(
 export const area = (v: number | null | undefined) =>
   v == null ? null : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m²`;
 
+// "+70.000": arredonda para baixo de 5 em 5 mil, para a frase nunca prometer mais do que existe.
+// Abaixo de 5 mil mostra o número exato (não dá para dizer "+0").
+export const maisDe = (n: number, passo = 5000) => {
+  const piso = Math.floor(n / passo) * passo;
+  return piso > 0 ? `+${piso.toLocaleString("pt-BR")}` : n.toLocaleString("pt-BR");
+};
+
 export const TIPOS: Record<string, string> = {
   apartamento: "Apartamento",
   casa: "Casa",

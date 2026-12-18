@@ -116,8 +116,11 @@ export async function lugares(q: string) {
 }
 
 export async function totais() {
-  const [r] = await consulta<{ imoveis: number; fontes: number; atualizado: string | null }>(
+  // `imoveis`: em leilão agora. `analisados`: toda ficha única que o Farol já leu, inclusive as que saíram do ar
+  // (imovel nunca é apagado, então o número só cresce).
+  const [r] = await consulta<{ imoveis: number; analisados: number; fontes: number; atualizado: string | null }>(
     `select (select count(*)::int from vw_busca) imoveis,
+            (select count(*)::int from imovel) analisados,
             (select count(distinct fonte_id)::int from lote where status in ('ativo','suspenso')) fontes,
             (select max(finalizada_em) from execucao_coleta where status = 'ok') atualizado`,
   );

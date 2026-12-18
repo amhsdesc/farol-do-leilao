@@ -18,7 +18,12 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<R
           Seus 7 dias grátis começaram. Os filtros, a calculadora e o link para os leiloeiros já estão liberados.
         </p>
       )}
-      <Busca assinante={assinante} opcoes={opcoes} filtrosIniciais={filtros} totais={{ imoveis: t?.imoveis ?? 0, fontes: t?.fontes ?? 0 }} />
+      <Busca
+        assinante={assinante}
+        opcoes={opcoes}
+        filtrosIniciais={filtros}
+        totais={{ imoveis: t?.imoveis ?? 0, fontes: t?.fontes ?? 0, analisados: t?.analisados ?? 0 }}
+      />
     </main>
   );
 }
