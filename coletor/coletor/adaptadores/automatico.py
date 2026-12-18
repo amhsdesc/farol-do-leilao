@@ -347,10 +347,31 @@ class Automatico(Adaptador):
         )
         r.raise_for_status()
         self.chamadas_llm += 1
-        for bloco in r.json().get("content", []):
+        corpo = r.json()
+        self._registrar_tokens(corpo.get("usage") or {})
+        for bloco in corpo.get("content", []):
             if bloco.get("type") == "tool_use":
                 return bloco.get("input") or {}
         return {}
+
+    def _registrar_tokens(self, uso: dict[str, Any]) -> None:
+        """Soma os tokens da resposta em llm_uso_tokens (custo real). Nunca derruba a coleta: erro aqui só é ignorado."""
+        if not self.conn:
+            return
+        try:
+            entrada = int(uso.get("input_tokens") or 0) + int(uso.get("cache_creation_input_tokens") or 0) + int(uso.get("cache_read_input_tokens") or 0)
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    """insert into llm_uso_tokens (dia, origem, modelo, chamadas, tokens_entrada, tokens_saida)
+                       values ((now() at time zone 'America/Sao_Paulo')::date, 'coletor', %s, 1, %s, %s)
+                       on conflict (dia, origem, modelo) do update set chamadas = llm_uso_tokens.chamadas + 1,
+                         tokens_entrada = llm_uso_tokens.tokens_entrada + excluded.tokens_entrada,
+                         tokens_saida = llm_uso_tokens.tokens_saida + excluded.tokens_saida""",
+                    (config.modelo_llm, entrada, int(uso.get("output_tokens") or 0)),
+                )
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
 
     # ------------------------------------------------------------ coleta
 

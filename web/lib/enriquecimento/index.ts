@@ -127,6 +127,24 @@ async function reservarChamada(): Promise<boolean> {
   return (rowCount ?? 0) > 0;
 }
 
+/** Soma os tokens da resposta em llm_uso_tokens (custo real da IA do site). Falha aqui nunca atrapalha a ficha. */
+async function registrarTokens(uso?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number }) {
+  if (!uso) return;
+  const entrada = (uso.input_tokens ?? 0) + (uso.cache_creation_input_tokens ?? 0) + (uso.cache_read_input_tokens ?? 0);
+  try {
+    await pool.query(
+      `insert into llm_uso_tokens (dia, origem, modelo, chamadas, tokens_entrada, tokens_saida)
+       values ((now() at time zone 'America/Sao_Paulo')::date, 'site', $1, 1, $2, $3)
+       on conflict (dia, origem, modelo) do update set chamadas = llm_uso_tokens.chamadas + 1,
+         tokens_entrada = llm_uso_tokens.tokens_entrada + excluded.tokens_entrada,
+         tokens_saida = llm_uso_tokens.tokens_saida + excluded.tokens_saida`,
+      [modelo(), entrada, uso.output_tokens ?? 0],
+    );
+  } catch (e) {
+    console.error("[enriquecimento] tokens não registrados:", e instanceof Error ? e.message : e);
+  }
+}
+
 async function chamarIA(texto: string, url: string, links: Link[]): Promise<unknown> {
   // chave própria do site (assim o Console mostra o gasto dele à parte do coletor); sem ela, usa a geral
   const chave = process.env.ANTHROPIC_API_KEY_SITE || process.env.ANTHROPIC_API_KEY;
@@ -149,7 +167,11 @@ async function chamarIA(texto: string, url: string, links: Link[]): Promise<unkn
       }),
     });
     if (!r.ok) throw new Error(`IA respondeu ${r.status}`);
-    const corpo = (await r.json()) as { content?: { type: string; input?: unknown }[] };
+    const corpo = (await r.json()) as {
+      content?: { type: string; input?: unknown }[];
+      usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number };
+    };
+    await registrarTokens(corpo.usage);
     return corpo.content?.find((b) => b.type === "tool_use")?.input ?? {};
   } finally {
     clearTimeout(cronometro);
