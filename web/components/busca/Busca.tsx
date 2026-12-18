@@ -156,7 +156,7 @@ export default function Busca({ assinante, opcoes, filtrosIniciais, totais }: Pr
         <BuscaLugar onEscolher={(b) => setEnquadrar({ bbox: b, chave: Date.now() })} />
         <p className="heroi-numeros num">
           {totalFiltrado === null
-            ? `${maisDe(totais.analisados)} imóveis analisados, ${totais.imoveis.toLocaleString("pt-BR")} em leilão agora`
+            ? `${maisDe(totais.analisados)} imóveis analisados, ${totais.imoveis.toLocaleString("pt-BR")} em leilão agora · mais de 900 leiloeiros mapeados`
             : `${(totalFiltrado + semLocal).toLocaleString("pt-BR")} imóveis neste filtro · ${maisDe(totais.analisados)} já analisados`}
         </p>
       </section>
