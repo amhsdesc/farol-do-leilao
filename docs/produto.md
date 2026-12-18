@@ -44,7 +44,7 @@ Momentos: 7 dias antes, 1 dia antes, 1 hora antes, mudança de data/preço/edita
 ## Cadastro e assinatura
 
 1. Entrar com Google → 2. confirmar celular com código de 6 números pelo WhatsApp → 3. 7 dias grátis, sem cartão
-(uma vez por conta e por celular) → 4. plano mensal R$ 44,90, trimestral R$ 109,90 ou anual R$ 399,90, pago na
+(uma vez por conta e por celular) → 4. plano mensal R$ 75,00, trimestral R$ 199,90 (R$ 66,63 por mês) ou anual R$ 540,00 à vista (R$ 45,00 por mês), pago na
 página do Asaas (Pix, boleto ou cartão). Assinando durante o teste, a 1ª cobrança vence no fim do teste.
 Cancelamento em Minha conta; acesso segue até o fim do período pago. O webhook do Asaas (`/api/asaas/webhook`)
 atualiza o `pago_ate`; cada aviso fica guardado em `evento_pagamento`.

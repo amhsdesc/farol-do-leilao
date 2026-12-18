@@ -10,11 +10,11 @@ export type Plano = {
   cicloAsaas: "MONTHLY" | "QUARTERLY" | "YEARLY";
 };
 
-// Preços decididos pelo Desc em set/2026.
+// Preços decididos pelo Desc em dez/2026: mensal igual ao mais barato dos concorrentes (R$ 75) e anual a R$ 45 por mês (R$ 540 à vista).
 export const PLANOS: Record<PlanoId, Plano> = {
-  mensal: { id: "mensal", nome: "Mensal", valor: 44.9, meses: 1, cicloAsaas: "MONTHLY" },
-  trimestral: { id: "trimestral", nome: "Trimestral", valor: 109.9, meses: 3, cicloAsaas: "QUARTERLY" },
-  anual: { id: "anual", nome: "Anual", valor: 399.9, meses: 12, cicloAsaas: "YEARLY" },
+  mensal: { id: "mensal", nome: "Mensal", valor: 75, meses: 1, cicloAsaas: "MONTHLY" },
+  trimestral: { id: "trimestral", nome: "Trimestral", valor: 199.9, meses: 3, cicloAsaas: "QUARTERLY" },
+  anual: { id: "anual", nome: "Anual", valor: 540, meses: 12, cicloAsaas: "YEARLY" },
 };
 
 // Quantos alertas (imóvel + busca salva, somados) cada plano pode ter ativos ao mesmo tempo.
