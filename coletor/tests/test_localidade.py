@@ -70,3 +70,8 @@ def test_sem_certeza_devolve_nada():
 def test_santander_com_numero_sem_virgula_vira_endereco():
     assert via_e_numero("RUA BRANCA MOGLIA TAVARES 640 - POPULAR") == ("Rua Branca Moglia Tavares", "640")
     assert via_e_numero("Rua Gentil de Ouro 615 Apto 107, Bloco 12, Jardins Campo Grande - INHOAIBA") == ("Rua Gentil De Ouro", "615")
+
+
+def test_numero_com_ponto_de_milhar_e_rua_com_aspas():
+    assert endereco_do_texto(None, "imóvel na Rua José Luiz, nº 1.200, Montenegro/RS") == "Rua José Luiz, 1200"
+    assert endereco_do_texto(None, "situado na Rua “1” do loteamento") is None

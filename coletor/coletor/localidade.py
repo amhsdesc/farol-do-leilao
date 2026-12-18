@@ -220,15 +220,15 @@ def endereco_do_texto(titulo: str | None, descricao: str | None, cidade: str | N
     desc = _sem_html(descricao or "")[:2500]
     for texto in (desc, titulo or ""):
         m = re.search(
-            r"(?:endere[çc]o(?: completo)?[:.\s]*|\bsitu[ao]d[ao]s?\s+(?:na|no|à|a)\s+|\bn[ao]s?\s+|\b[àa]\s+|^|[-,.]\s+)(" + TIPOS_VIA_RE + r"\s+[^,;.\-–|(]{2,50}?)(?:\s*,?\s*(?:n[ºo°.]*\s*)?(\d{1,5})\b|(?=\s*[,;.\-–|(]|\s*$))",
+            r"(?:endere[çc]o(?: completo)?[:.\s]*|\bsitu[ao]d[ao]s?\s+(?:na|no|à|a)\s+|\bn[ao]s?\s+|\b[àa]\s+|^|[-,.]\s+)(" + TIPOS_VIA_RE + r"\s+[^,;.\-–|(]{2,50}?)(?:\s*,?\s*(?:n[ºo°.]*\s*)?(\d{1,3}(?:\.\d{3})+|\d{1,5})\b|(?=\s*[,;.\-–|(]|\s*$))",
             texto,
             flags=re.I,
         )
         if m:
             nome = m.group(1).strip()
             via, _ = via_e_numero(nome + ", 1")
-            if via and not re.search(r"\b(apto|bloco|lote|quadra)\b", nome, re.I):
-                num = m.group(2)
+            if via and not re.search(r"\b(apto|bloco|lote|quadra)\b|[\"“”'`]", nome, re.I) and re.match(r"\S+\s+[\wÀ-ú]", nome):
+                num = (m.group(2) or "").replace(".", "")
                 return f"{nome}, {num}" if num and num != "0" else nome
     return None
 
