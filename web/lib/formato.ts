@@ -37,7 +37,8 @@ export const TIPOS: Record<string, string> = {
 
 export const TAGS: Record<string, { rotulo: string; ajuda: string }> = {
   airbnb: { rotulo: "Airbnb", ajuda: "Apartamento ou casa compacta onde há procura por temporada" },
-  praia: { rotulo: "Praia", ajuda: "Cidade ou bairro de orla, ou texto de frente para o mar" },
+  praia: { rotulo: "Praia", ajuda: "Perto do mar: até 2 km pela coordenada, bairro de orla ou anúncio de frente para o mar" },
+  litoral: { rotulo: "Cidade litorânea", ajuda: "O imóvel está em cidade de praia, mas não conseguimos confirmar que fica perto do mar" },
   turistico: { rotulo: "Turístico", ajuda: "Cidade de destino turístico" },
   universitario: { rotulo: "Universitário", ajuda: "Perto de um campus: até 2 km (1,2 km quando só sabemos o bairro)" },
 };

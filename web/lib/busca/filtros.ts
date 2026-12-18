@@ -60,7 +60,7 @@ export const ORDEM_PADRAO = "desconto";
 
 const UFS = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" "));
 const TIPOS = new Set(["apartamento", "casa", "terreno", "comercial", "galpao", "rural", "vaga", "outros"]);
-export const TAGS_INVESTIMENTO = ["airbnb", "praia", "turistico", "universitario"] as const;
+export const TAGS_INVESTIMENTO = ["airbnb", "praia", "litoral", "turistico", "universitario"] as const;
 const TAGS = new Set<string>(TAGS_INVESTIMENTO);
 const MODALIDADES = new Set(["judicial", "extrajudicial", "venda_direta", "licitacao", "outros"]);
 
