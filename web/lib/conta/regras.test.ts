@@ -5,10 +5,10 @@ import { cpfValido, economia, limiteAlertas, normalizarCelular, novoPagoAte, PLA
 const d = (s: string) => new Date(s);
 
 test("preços e economia", () => {
-  assert.equal(porMes(PLANOS.trimestral), 36.63);
-  assert.equal(porMes(PLANOS.anual), 33.33);
-  assert.equal(Math.round(economia(PLANOS.trimestral) * 100), 18);
-  assert.equal(Math.round(economia(PLANOS.anual) * 100), 26);
+  assert.equal(porMes(PLANOS.trimestral), 66.63);
+  assert.equal(porMes(PLANOS.anual), 45);
+  assert.equal(Math.round(economia(PLANOS.trimestral) * 100), 11);
+  assert.equal(Math.round(economia(PLANOS.anual) * 100), 40);
   assert.equal(economia(PLANOS.mensal), 0);
 });
 
