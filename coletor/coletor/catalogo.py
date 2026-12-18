@@ -66,6 +66,11 @@ def gravar(arquivo: Path, linhas: list[dict[str, str]], colunas: list[str]) -> N
             w.writerow({c: l.get(c, "") for c in colunas})
 
 
+def tem_fonte(fonte_id: str, ids_fontes, familia: bool = False) -> bool:
+    """A fonte existe? Id exato; com `familia=True` (comitentes) também vale o prefixo: `caixa` cobre `caixa-df`, `caixa-sp`..."""
+    return bool(fonte_id) and (fonte_id in ids_fontes or (familia and any(i.startswith(fonte_id + "-") for i in ids_fontes)))
+
+
 def dominio(url: str | None) -> str:
     if not url:
         return ""
@@ -354,7 +359,7 @@ def cobertura(leiloeiros: list[dict[str, str]], comitentes: list[dict[str, str]]
             d = por_uf.setdefault(uf, {"leiloeiros": 0, "imoveis": 0, "com_fonte": 0})
             d["leiloeiros"] += 1
             d["imoveis"] += l["faz_imoveis"] == "sim"
-            d["com_fonte"] += bool(l["fonte_id"] and l["fonte_id"] in ids_fontes)
+            d["com_fonte"] += bool(tem_fonte(l["fonte_id"], ids_fontes))
     return {
         "leiloeiros": len(leiloeiros),
         "validados": conta(lambda l: l["status_validacao"] == "validado"),
@@ -362,12 +367,12 @@ def cobertura(leiloeiros: list[dict[str, str]], comitentes: list[dict[str, str]]
         "suspeitos": conta(lambda l: l["status_validacao"] == "suspeito"),
         "fazem_imoveis": conta(lambda l: l["faz_imoveis"] == "sim"),
         "a_verificar": conta(lambda l: l["faz_imoveis"] == "a_verificar"),
-        "com_fonte": conta(lambda l: l["fonte_id"] and l["fonte_id"] in ids_fontes),
+        "com_fonte": conta(lambda l: tem_fonte(l["fonte_id"], ids_fontes)),
         "imoveis_sem_fonte": [l["id"] for l in leiloeiros
                               if l["faz_imoveis"] == "sim" and l["status_validacao"] != "suspeito"
-                              and not (l["fonte_id"] and l["fonte_id"] in ids_fontes)],
+                              and not (tem_fonte(l["fonte_id"], ids_fontes))],
         "comitentes": len(comitentes),
-        "comitentes_com_fonte": sum(1 for c in comitentes if c["fonte_id"] and c["fonte_id"] in ids_fontes),
+        "comitentes_com_fonte": sum(1 for c in comitentes if tem_fonte(c["fonte_id"], ids_fontes, familia=True)),
         "por_uf": dict(sorted(por_uf.items())),
     }
 
@@ -402,7 +407,7 @@ def criar_fontes(leiloeiros: list[dict[str, str]], ids_fontes: set[str], pasta_f
         aceitos = {"validado", "pendente"} if incluir_pendentes else {"validado"}
         if l["faz_imoveis"] != "sim" or l["status_validacao"] not in aceitos or not l["site"]:
             continue
-        if l["fonte_id"] and l["fonte_id"] in ids_fontes:
+        if tem_fonte(l["fonte_id"], ids_fontes):
             continue
         arquivo = pasta / f"{l['id']}.yaml"
         if not arquivo.exists():
