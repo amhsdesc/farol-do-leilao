@@ -1,7 +1,7 @@
 // Rodar: node --experimental-strip-types --test lib/calculadora/mercadoMcp.test.ts
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { bairroConfere, buscarNoChaves, mediana, resumir } from "./mercadoMcp.ts";
+import { bairroConfere, buscarNoChaves, mediana, resumir, variantesBairro } from "./mercadoMcp.ts";
 import { pesquisarValorMercado } from "./pesquisaMercado.ts";
 
 const FETCH_ORIGINAL = globalThis.fetch;
@@ -43,6 +43,15 @@ test("bairro: 'Asa Norte' não casa com 'Samambaia Norte'; '(Taguatinga)' é ign
   assert.equal(bairroConfere("Taguatinga Sul", "Taguatinga Sul (Taguatinga)"), true);
   assert.equal(bairroConfere("Águas Claras", "AGUAS CLARAS"), true);
   assert.equal(bairroConfere("Norte", "Norte (Águas Claras)"), true);
+});
+
+test("bairro 'Sul (Aguas Claras)' casa com 'Águas Claras Sul', mas não com 'Sul (Taguatinga)'", () => {
+  assert.deepEqual(variantesBairro("Sul (Aguas Claras)"), ["sul aguas claras", "aguas claras sul"]);
+  assert.equal(bairroConfere("Sul (Aguas Claras)", "Águas Claras Sul"), true);
+  assert.equal(bairroConfere("Sul (Aguas Claras)", "Sul (Águas Claras)"), true);
+  assert.equal(bairroConfere("Sul (Aguas Claras)", "Sul (Taguatinga)"), false);
+  assert.equal(bairroConfere("Sul (Aguas Claras)", "Sul"), false);
+  assert.deepEqual(variantesBairro("Asa Norte"), ["asa norte"]);
 });
 
 test("mediana e descarte de valores absurdos", () => {

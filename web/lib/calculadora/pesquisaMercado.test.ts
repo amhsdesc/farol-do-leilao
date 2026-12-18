@@ -1,7 +1,7 @@
 // Rodar: node --experimental-strip-types --test lib/calculadora/pesquisaMercado.test.ts
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { mercadoConfigurado, pesquisarValorMercado } from "./pesquisaMercado.ts";
+import { mercadoConfigurado, pesquisarValorMercado, recuperarAmostras } from "./pesquisaMercado.ts";
 
 const CHAVE_ORIGINAL = process.env.ANTHROPIC_API_KEY;
 const FETCH_ORIGINAL = globalThis.fetch;
@@ -110,6 +110,39 @@ test("resposta cortada (já gastou tokens): NÃO tenta de novo, devolve erro ami
   const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 });
   assert.equal(chamadas, 1);
   assert.equal(r.ok, false);
+});
+
+test("recuperarAmostras: aproveita só os anúncios inteiros de um JSON cortado", () => {
+  const cortado = '```json\n{"amostras":[{"titulo":"A","preco":300000,"area":50,"url":"https://x/1"},{"titulo":"B","preco":420000,"area":70},{"titulo":"C","preco":5';
+  const r = recuperarAmostras(cortado) as { titulo: string }[];
+  assert.deepEqual(r.map((a) => a.titulo), ["A", "B"]);
+  assert.deepEqual(recuperarAmostras("sem json nenhum"), []);
+});
+
+test("resposta cortada com 3+ anúncios inteiros (max_tokens): aproveita, sem nova chamada", async () => {
+  let chamadas = 0;
+  globalThis.fetch = (async () => {
+    chamadas++;
+    return respostaAnthropic('```json\n{"amostras":[{"titulo":"A","preco":300000,"area":50},{"titulo":"B","preco":420000,"area":70},{"titulo":"C","preco":330000,"area":55},{"titulo":"D","preco":4');
+  }) as typeof fetch;
+  const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 });
+  assert.equal(chamadas, 1);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.amostras.length, 3);
+    assert.match(r.observacao ?? "", /parcial/i);
+  }
+});
+
+test("semIA: depois de falhas repetidas não chama a Anthropic", async () => {
+  let chamou = false;
+  globalThis.fetch = (async () => {
+    chamou = true;
+    throw new Error("não deveria chamar");
+  }) as typeof fetch;
+  const r = await pesquisarValorMercado({ uf: "GO", cidade: "Goiânia", tipo: "apartamento", area: 60 }, { semIA: true });
+  assert.equal(r.ok, false);
+  assert.equal(chamou, false);
 });
 
 test("API sobrecarregada (529): tenta uma segunda vez, pois ainda não gastou tokens", async () => {

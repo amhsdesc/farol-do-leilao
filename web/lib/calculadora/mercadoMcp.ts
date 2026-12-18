@@ -39,13 +39,25 @@ export function normalizar(t: string): string {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+/**
+ * Jeitos de escrever o mesmo bairro. "Sul (Águas Claras)" nos nossos dados é "Águas Claras Sul" nos portais.
+ * O nome solto ("Sul") só vale quando não há cidade entre parênteses: senão casaria com "Sul (Taguatinga)".
+ */
+export function variantesBairro(procurado: string): string[] {
+  const m = procurado.match(/^(.*?)\s*\((.*?)\)\s*$/);
+  const base = m ? m[1] : procurado;
+  const pai = m ? m[2] : "";
+  const todas = pai ? [procurado, `${pai} ${base}`, `${base} ${pai}`] : [procurado];
+  return [...new Set(todas.map(normalizar).filter(Boolean))];
+}
+
 /** "Taguatinga Sul (Taguatinga)" casa com "Taguatinga Sul"; "Asa Norte" NÃO casa com "Samambaia Norte". */
 export function bairroConfere(procurado: string, doAnuncio: string): boolean {
-  const alvo = normalizar(procurado);
-  if (!alvo) return false;
+  const alvos = variantesBairro(procurado);
+  if (!alvos.length) return false;
   const inteiro = normalizar(doAnuncio);
   const antesDoParenteses = normalizar(doAnuncio.replace(/\(.*?\)/g, ""));
-  return alvo === inteiro || alvo === antesDoParenteses;
+  return alvos.some((a) => a === inteiro || a === antesDoParenteses);
 }
 
 export function mediana(valores: number[]): number {
