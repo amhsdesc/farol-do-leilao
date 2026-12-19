@@ -1,0 +1,5 @@
+# Copie para web/.dev.vars (arquivo ignorado pelo git) só para testar no seu computador com `npm run cf:preview`.
+AUTH_SECRET=qualquer-texto-longo-so-para-teste-local
+AUTH_URL=http://localhost:8787
+FAROL_MODO_TESTE=permitir
+ASAAS_WEBHOOK_TOKEN=token-de-teste

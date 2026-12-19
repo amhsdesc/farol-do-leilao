@@ -1,0 +1,29 @@
+{
+  // Configuração do Worker do Farol na Cloudflare. Copiada para web/ por aplicar.sh (não é usada pela Vercel).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "farol-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+
+  // Roda o código perto do banco (Neon em sa-east-1 = São Paulo), como o `regions: ["gru1"]` da Vercel.
+  "placement": { "region": "aws:sa-east-1" },
+
+  // Cache do Next (unstable_cache da pesquisa de mercado, 30 dias). Criar o bucket antes: `wrangler r2 bucket create farol-cache`.
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "farol-cache" }],
+
+  // Conexão com o Neon via Hyperdrive. Trocar o id pelo da configuração criada (`wrangler hyperdrive create`, ver docs/migracao-cloudflare.md).
+  // `localConnectionString` só vale no `wrangler dev` (use um Postgres local de teste, nunca o de produção).
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "TROCAR-PELO-ID-DO-HYPERDRIVE",
+      "localConnectionString": "postgresql://postgres:x@127.0.0.1:5433/farol"
+    }
+  ]
+
+  // Segredos (AUTH_SECRET, AUTH_GOOGLE_*, ANTHROPIC_API_KEY...) NÃO ficam aqui: `wrangler secret put NOME`.
+  // Variáveis não secretas (SITE_URL, RESEND_REMETENTE...) podem ir em "vars" — ver a tabela no guia.
+}

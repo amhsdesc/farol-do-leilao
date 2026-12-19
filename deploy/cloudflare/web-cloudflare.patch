@@ -1,0 +1,83 @@
+diff --git a/web/auth.ts b/web/auth.ts
+index 94ebc93..bbf7815 100644
+--- a/web/auth.ts
++++ b/web/auth.ts
+@@ -10,7 +10,7 @@ export const modoTeste = process.env.FAROL_MODO_TESTE === "permitir";
+ export const googleConfigurado = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+ 
+ export const { handlers, auth, signIn, signOut } = NextAuth({
+-  adapter: PostgresAdapter(pool),
++  adapter: PostgresAdapter(pool as unknown as import("pg").Pool),
+   // sessão em cookie assinado; usuário e vínculo com o Google ficam no banco
+   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 30 },
+   trustHost: true,
+diff --git a/web/lib/db.ts b/web/lib/db.ts
+index d4a1c17..fe4034c 100644
+--- a/web/lib/db.ts
++++ b/web/lib/db.ts
+@@ -1,18 +1,57 @@
+-import { Pool, types } from "pg";
++import { Client, Pool, types, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
+ 
+ // numeric → number (valores em reais cabem com folga em double para exibição)
+ types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v)));
+ types.setTypeParser(20, (v) => (v === null ? null : parseInt(v, 10))); // bigint
+ 
++// Nos Workers da Cloudflare não se reaproveita conexão entre requisições: cada consulta abre uma conexão curta
++// (o Hyperdrive, ou o pooler do Neon, mantém as conexões reais). Na Vercel/Node continua o Pool de sempre.
++const nosWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
++const padrao = "postgresql://farol:farol@localhost:5432/farol";
++
++async function textoDeConexao(): Promise<string> {
++  if (nosWorkers) {
++    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
++    const h = (getCloudflareContext().env as { HYPERDRIVE?: { connectionString: string } }).HYPERDRIVE;
++    if (h?.connectionString) return h.connectionString;
++  }
++  return (process.env.DATABASE_URL ?? padrao).replace("sslmode=require", "sslmode=verify-full");
++}
++
+ const global_ = globalThis as unknown as { __pool?: Pool };
+ 
+-export const pool =
+-  global_.__pool ??
+-  new Pool({
+-    connectionString: (process.env.DATABASE_URL ?? "postgresql://farol:farol@localhost:5432/farol").replace("sslmode=require", "sslmode=verify-full"),
+-    max: 5,
+-  });
+-if (process.env.NODE_ENV !== "production") global_.__pool = pool;
++function poolNode(): Pool {
++  if (!global_.__pool) {
++    global_.__pool = new Pool({ connectionString: (process.env.DATABASE_URL ?? padrao).replace("sslmode=require", "sslmode=verify-full"), max: 5 });
++  }
++  return global_.__pool;
++}
++
++/** Mesma interface do Pool para o que o site usa (`query`, `connect`, `end`); serve também ao adaptador do Auth.js. */
++export const pool = {
++  connect: conectar,
++  async end(): Promise<void> {
++    if (global_.__pool) await global_.__pool.end();
++  },
++  async query<R extends QueryResultRow = any>(sql: string | { text: string; values?: unknown[] }, params?: unknown[]): Promise<QueryResult<R>> {
++    if (!nosWorkers) return typeof sql === "string" ? poolNode().query<R>(sql, params) : poolNode().query<R>(sql);
++    const c = new Client({ connectionString: await textoDeConexao() });
++    await c.connect();
++    try {
++      return typeof sql === "string" ? await c.query<R>(sql, params) : await c.query<R>(sql);
++    } finally {
++      await c.end().catch(() => {});
++    }
++  },
++};
++
++/** Conexão exclusiva para transação (begin/commit). Nos Workers é uma conexão curta; `release()` a fecha. */
++async function conectar(): Promise<PoolClient> {
++  if (!nosWorkers) return poolNode().connect();
++  const c = new Client({ connectionString: await textoDeConexao() });
++  await c.connect();
++  return Object.assign(c, { release: () => void c.end().catch(() => {}) }) as unknown as PoolClient;
++}
+ 
+ export async function consulta<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+   const r = await pool.query(sql, params);
