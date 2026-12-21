@@ -56,3 +56,60 @@ def test_viva_ou_nova_mantem_a_conexao_que_responde():
 
     v, abertas = Viva(), []
     assert coleta._viva_ou_nova(v, abertas) is v and abertas == []
+
+
+class ConexaoCaiuParada:
+    """Banco derrubou a conexão parada: closed/broken ainda dizem que está ok, mas o primeiro uso falha."""
+    closed = False
+    broken = False
+
+    def execute(self, *a, **k):
+        raise RuntimeError("SSL connection has been closed unexpectedly")
+
+    def rollback(self):
+        raise RuntimeError("the connection is lost")
+
+
+def test_fonte_que_nao_entrega_lote_fecha_a_execucao_em_conexao_nova(monkeypatch):
+    """Site com timeout (nenhum lote) deixa a conexão parada por minutos: a execução tem de fechar numa nova."""
+    finalizadas = []
+
+    class RepoFalso:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def sincronizar_fonte(self, fonte): pass
+        def iniciar_execucao(self, fonte_id): return 1
+        def ativos(self, fonte_id): return 0
+
+        def finalizar_execucao(self, *a):
+            if isinstance(self.conn, ConexaoCaiuParada):
+                raise RuntimeError("SSL connection has been closed unexpectedly")
+            finalizadas.append(self.conn)
+            return "erro"
+
+    class AdaptadorVazio:
+        padroes = {}
+        erros: list = []
+        avisos: list = []
+
+        def __init__(self, *a, **k): pass
+        def coletar(self): return iter(())
+
+    class Nova:
+        closed = False
+        broken = False
+
+        def close(self): pass
+
+    class ClienteFalso:
+        def __init__(self, *a, **k): pass
+        def fechar(self): pass
+
+    nova = Nova()
+    monkeypatch.setattr(coleta, "Repositorio", RepoFalso)
+    monkeypatch.setattr(coleta, "TIPOS", {"x": AdaptadorVazio})
+    monkeypatch.setattr(coleta, "Cliente", ClienteFalso)
+    monkeypatch.setattr(coleta, "conectar", lambda *a, **k: nova)
+    coleta.executar({"id": "f", "tipo": "x"}, ConexaoCaiuParada())
+    assert finalizadas == [nova]

@@ -125,12 +125,14 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
     if adaptador.avisos:  # só informação: não conta como erro, então não bloqueia a remoção de lotes
         mensagem = f"{mensagem + ' | ' if mensagem else ''}{'; '.join(adaptador.avisos)}"
     try:
-        if conexao_perdida(atual):  # fecha a execução numa conexão nova, para não ficar "rodando" para sempre
-            concluida = False
-            mensagem = mensagem or "Conexão com o banco perdida durante a coleta."
-            nova = conectar()
-            abertas.append(nova)
-            repo = Repositorio(nova)
+        # Testa a conexão de verdade: se o site demorou minutos para responder (ou deu timeout) sem entregar
+        # lote nenhum, o banco derrubou a conexão parada e o flag `broken` só aparece no primeiro uso.
+        if _viva_ou_nova(atual, abertas) is not atual or conexao_perdida(atual):
+            # fecha a execução numa conexão nova, para não ficar "rodando" para sempre
+            if c.lidos:  # já gravamos lotes com a conexão antiga: o controle de "vistos" se perdeu
+                concluida = False
+                mensagem = mensagem or "Conexão com o banco perdida durante a coleta."
+            repo = Repositorio(abertas[-1])
         status = repo.finalizar_execucao(execucao_id, fonte_id, c, ativos_antes, concluida, mensagem)
     finally:
         for x in abertas:
