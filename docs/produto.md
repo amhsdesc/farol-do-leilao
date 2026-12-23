@@ -12,6 +12,7 @@ Decisão do Desc (set/2026). A busca é o centro da página inicial.
 | Calculadora (página própria `/calculadora`) | travado | ✓ |
 | Alertas de leilão (e-mail, WhatsApp, Telegram) | travado | ✓ |
 | Buscas salvas | travado | ✓ |
+| Meus favoritos (`/favoritos`, sem limite; coração no cartão, no balão e na ficha) | travado | ✓ |
 
 ## Filtros de assinante
 
