@@ -12,6 +12,7 @@ const ASSINANTE = [
   "Todos os filtros: banco, valor, FGTS, financiamento, parcelamento, data do leilão, desconto e mais",
   "Link direto para o site do leiloeiro e o edital",
   "Calculadora de custos, lucro e lance máximo",
+  "Meus favoritos: guarde e acompanhe quantos imóveis quiser",
   "Alertas no WhatsApp antes de cada leilão",
 ];
 const centavos = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

@@ -69,7 +69,7 @@ h1, h2, h3 { font-family: var(--display); line-height: 1.15; margin: 0; text-wra
 .topo nav a { display: inline-flex; align-items: center; gap: 5px; }
 .topo-acoes { margin-left: auto; display: flex; gap: 10px; align-items: center; }
 .menu-celular { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 1100px) {
   .topo-in { gap: 8px; }
   .topo-in > nav { display: none; }
   .marca { font-size: 18px; white-space: nowrap; }
@@ -456,3 +456,13 @@ h1, h2, h3 { font-family: var(--display); line-height: 1.15; margin: 0; text-wra
 
 .motivos-tags { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .motivos-tags li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+
+/* favoritos */
+.cartao-wrap { position: relative; display: grid; }
+.coracao { width: 34px; height: 34px; border-radius: 999px; border: 0; background: var(--surface); color: var(--ink-2); display: inline-grid; place-items: center; cursor: pointer; box-shadow: var(--shadow); flex: none; padding: 0; }
+.coracao.favoritado, .botao.secundario.favoritado { color: var(--accent); }
+.cartao-wrap > .coracao { position: absolute; top: 10px; right: 10px; }
+.balao-foto { position: relative; }
+.balao-foto > .coracao { position: absolute; bottom: 8px; right: 8px; }
+.favorito-acoes { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.favorito-encerrado { justify-self: start; }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BotaoAlerta from "@/components/alertas/BotaoAlerta";
+import { BotaoFavorito } from "@/components/favoritos/Favoritos";
 import CardImovel, { tituloCurto } from "@/components/busca/CardImovel";
 import { Cadeado } from "@/components/busca/PainelFiltros";
 import Compartilhar from "@/components/ficha/Compartilhar";
@@ -434,6 +435,7 @@ export default async function PaginaImovel({ params }: { params: Promise<{ id: s
               {desconto != null && desconto > 0 && <span className="selo-desconto estatico">−{porcento(desconto)} da avaliação</span>}
             </div>
             <div className="lance-acoes">
+              <BotaoFavorito imovelId={im.id} comTexto />
               {encerrado ? (
                 <Link className="botao" href="/">Ver imóveis à venda</Link>
               ) : assinante ? (

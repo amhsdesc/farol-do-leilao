@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-/** Menu do celular (abaixo de 760 px). Fecha sozinho ao trocar de página. */
+/** Menu recolhido (celular e telas médias, abaixo de 1100 px). Fecha sozinho ao trocar de página. */
 export function MenuCelular({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const caminho = usePathname();

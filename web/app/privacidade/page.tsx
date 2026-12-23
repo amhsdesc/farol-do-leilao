@@ -17,6 +17,7 @@ export default function Privacidade() {
       <ul>
         <li><b>Da sua conta Google:</b> nome, e-mail e foto. Não temos acesso à sua senha.</li>
         <li><b>Celular:</b> para o código de confirmação e para os alertas que você pedir.</li>
+        <li><b>Favoritos e alertas:</b> os imóveis e buscas que você guardou.</li>
         <li><b>Assinatura:</b> plano, datas e situação dos pagamentos. O CPF e os dados de pagamento vão direto para o Asaas; não guardamos seu CPF nem dados de cartão.</li>
         <li><b>Uso do site:</b> registros técnicos (endereço IP, páginas acessadas), para segurança e para melhorar o serviço. Contamos as visitas com o Vercel Web Analytics, sem cookies.</li>
       </ul>

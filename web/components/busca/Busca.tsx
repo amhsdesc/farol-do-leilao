@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BotaoAlerta from "@/components/alertas/BotaoAlerta";
+import { BotaoFavorito } from "@/components/favoritos/Favoritos";
 import { contarFiltros, ORDENS, paraUrl, type Filtros } from "@/lib/busca/filtros";
 import type { ItemBusca } from "@/lib/consultas";
 import { area, maisDe, reais } from "@/lib/formato";
@@ -197,7 +198,9 @@ export default function Busca({ assinante, opcoes, filtrosIniciais, totais }: Pr
             {balao && (
               <div className="balao" role="dialog" aria-label="Imóvel selecionado">
                 <button type="button" className="balao-fechar" onClick={() => setSelecionado(null)} aria-label="Fechar">×</button>
-                <div className="balao-foto" style={balao.foto ? { backgroundImage: `url(${balao.foto})` } : undefined} />
+                <div className="balao-foto" style={balao.foto ? { backgroundImage: `url(${balao.foto})` } : undefined}>
+                  <BotaoFavorito key={balao.imovel_id} imovelId={balao.imovel_id} />
+                </div>
                 <b>{tituloCurto(balao)}</b>
                 <span className="muted">
                   {[balao.cidade && `${balao.cidade}/${balao.uf}`, area(balao.area), balao.comitente].filter(Boolean).join(" · ")}

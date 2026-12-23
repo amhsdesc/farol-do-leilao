@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoFavorito } from "@/components/favoritos/Favoritos";
 import type { ItemBusca } from "@/lib/consultas";
 import { area, diaMes, MODALIDADES, OCUPACAO, porcento, reais, TAGS, TIPOS } from "@/lib/formato";
 
@@ -35,31 +36,35 @@ export function Chips({ i }: { i: ItemBusca }) {
 
 export default function CardImovel({ i, ativo, onFocar }: { i: ItemBusca; ativo?: boolean; onFocar?: () => void }) {
   const quando = quandoLeilao(i);
+  // o coração fica ao lado do link, não dentro: botão dentro de link não é HTML válido
   return (
-    <Link
-      href={`/imovel/${i.imovel_id}`}
-      className={`cartao${ativo ? " ativo" : ""}`}
-      onMouseEnter={onFocar}
-      onFocus={onFocar}
-    >
-      <div className="cartao-foto" style={i.foto ? { backgroundImage: `url(${i.foto})` } : undefined}>
-        {i.foto ? null : <span>{TIPOS[i.tipo] ?? "Imóvel"}</span>}
-        {i.desconto_avaliacao != null && i.desconto_avaliacao > 0 && (
-          <b className="selo-desconto">−{porcento(i.desconto_avaliacao)}</b>
-        )}
-      </div>
-      <div className="cartao-corpo">
-        <h3>{tituloCurto(i)}</h3>
-        <span className="muted">
-          {[i.cidade && `${i.cidade}/${i.uf}`, area(i.area), i.comitente].filter(Boolean).join(" · ")}
-        </span>
-        <div className="cartao-preco">
-          <span>Lance mínimo</span>
-          <b>{reais(i.lance_minimo)}</b>
+    <div className="cartao-wrap">
+      <Link
+        href={`/imovel/${i.imovel_id}`}
+        className={`cartao${ativo ? " ativo" : ""}`}
+        onMouseEnter={onFocar}
+        onFocus={onFocar}
+      >
+        <div className="cartao-foto" style={i.foto ? { backgroundImage: `url(${i.foto})` } : undefined}>
+          {i.foto ? null : <span>{TIPOS[i.tipo] ?? "Imóvel"}</span>}
+          {i.desconto_avaliacao != null && i.desconto_avaliacao > 0 && (
+            <b className="selo-desconto">−{porcento(i.desconto_avaliacao)}</b>
+          )}
         </div>
-        {quando && <span className="cartao-quando">{quando}</span>}
-        <Chips i={i} />
-      </div>
-    </Link>
+        <div className="cartao-corpo">
+          <h3>{tituloCurto(i)}</h3>
+          <span className="muted">
+            {[i.cidade && `${i.cidade}/${i.uf}`, area(i.area), i.comitente].filter(Boolean).join(" · ")}
+          </span>
+          <div className="cartao-preco">
+            <span>Lance mínimo</span>
+            <b>{reais(i.lance_minimo)}</b>
+          </div>
+          {quando && <span className="cartao-quando">{quando}</span>}
+          <Chips i={i} />
+        </div>
+      </Link>
+      <BotaoFavorito imovelId={i.imovel_id} />
+    </div>
   );
 }
