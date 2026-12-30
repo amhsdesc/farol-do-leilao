@@ -18,6 +18,8 @@ requisicao:
     pageNumber: "{pagina}"
     pageSize: 100
     orderBy: "endDate:asc;price:desc"
+  # a API dá 503 passageiro de vez em quando: insiste por mais de 1 min (5+10+20+40 s) antes de largar a página
+  tentativas: 5
   pagina_inicial: 1
   paginas_max: 30
 itens: offers

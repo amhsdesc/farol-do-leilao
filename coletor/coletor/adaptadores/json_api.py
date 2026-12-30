@@ -13,6 +13,7 @@ Configuração:
       cabecalhos: {...}
       pagina_inicial: 1
       paginas_max: 100
+      tentativas: 3                     # por página, em erro 429/5xx; a espera dobra a cada uma (5 s, 10 s, 20 s...)
       passo: 10                         # só com {deslocamento} (offset): itens por página da API
       inertia: https://www.site.com.br/lista   # sites Laravel/Inertia: lê a versão na página e pede a lista em JSON
                                         # (cabeçalhos X-Inertia); a lista fica em props.<...>, use em `itens`
@@ -127,6 +128,7 @@ class JsonApi(Adaptador):
                         params=_substituir(req.get("params"), pagina, desloc),
                         json=_substituir(req.get("corpo"), pagina, desloc),
                         headers=req.get("cabecalhos"),
+                        tentativas=int(req.get("tentativas", 3)),
                     )
                     dados = r.json() if r.content.strip() else {}  # 204/corpo vazio = lista vazia
             except Exception as e:
