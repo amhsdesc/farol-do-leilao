@@ -305,18 +305,25 @@ class CaixaCSV(Adaptador):
             n += 1
         return achadas
 
-    def _verificar_fotos(self, lotes: list[LoteBruto]) -> None:
-        """Descobre as fotos sem abrir a página de detalhe. O resultado fica em lote.fotos (quando há) e
-        `lote.dados['caixa_foto']` (quando não há, para não perguntar de novo todo dia)."""
+    def _carregar_fotos(self) -> dict[str, dict[str, Any]]:
+        """Fotos já guardadas e marcas de "sem foto" de cada lote. Lido antes das páginas de detalhe: depois de
+        minutos com a conexão parada o banco a derruba, e a consulta falharia."""
         if self.conn is None:
-            return
+            return {}
         with self.conn.cursor() as cur:
             cur.execute(
                 "select id_externo, fotos, dados->'caixa_foto' as f from lote where fonte_id = %s",
                 (self.fonte["id"],),
             )
-            estado = {r["id_externo"]: r for r in cur.fetchall()}
+            linhas = cur.fetchall()
         self.conn.commit()
+        return {r["id_externo"]: r for r in linhas}
+
+    def _verificar_fotos(self, lotes: list[LoteBruto], estado: dict[str, dict[str, Any]]) -> None:
+        """Descobre as fotos sem abrir a página de detalhe. O resultado fica em lote.fotos (quando há) e
+        `lote.dados['caixa_foto']` (quando não há, para não perguntar de novo todo dia)."""
+        if self.conn is None:
+            return
         agora = datetime.now(timezone.utc)
         fila: list[LoteBruto] = []
         for lote in lotes:
@@ -381,15 +388,24 @@ class CaixaCSV(Adaptador):
                     lotes.append(lote)
         if falhas and len(falhas) == len(ufs):
             raise ErroDeFonte(f"Nenhuma UF baixada ({', '.join(falhas)}).")
+        ver_fotos = bool(lotes) and self.fonte.get("fotos_por_endereco", True)
+        estado_fotos: dict[str, dict[str, Any]] = {}
+        if ver_fotos:
+            try:
+                estado_fotos = self._carregar_fotos()
+            except Exception as e:  # sem o estado não dá para saber o que já foi verificado: pula as fotos
+                ver_fotos = False
+                log.exception("fotos da Caixa")
+                self.avisos.append(f"fotos da Caixa não verificadas: {type(e).__name__}: {e}"[:200])
         if lotes and self._detalhe_ligado():
             try:
                 self._enriquecer_com_detalhe(lotes)
             except Exception as e:  # o detalhe é um complemento: nunca impede a lista de ser gravada
                 log.exception("detalhe da Caixa")
                 self.avisos.append(f"detalhe da Caixa não aplicado: {type(e).__name__}: {e}"[:200])
-        if lotes and self.fonte.get("fotos_por_endereco", True):
+        if ver_fotos:
             try:
-                self._verificar_fotos(lotes)
+                self._verificar_fotos(lotes, estado_fotos)
             except Exception as e:  # complemento: nunca impede a lista de ser gravada
                 log.exception("fotos da Caixa")
                 self.avisos.append(f"fotos da Caixa não verificadas: {type(e).__name__}: {e}"[:200])
