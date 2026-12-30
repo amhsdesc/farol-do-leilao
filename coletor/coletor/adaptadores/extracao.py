@@ -12,7 +12,8 @@ Formas aceitas para um campo:
     lance_minimo: {json: "valores.lanceInicial"}       # caminho num objeto JSON (json_api)
     cidade: {css: ".local", regex: "^(.*?)\\s*/"}     # seletor + regex aplicado ao texto
 
-Qualquer forma aceita também `regex` (aplicado ao resultado) e `padrao` (valor se vazio).
+Qualquer forma aceita também `regex` (aplicado ao resultado), `modelo` (monta o valor final: "https://x.com/lote/{}")
+`primeiro` (de uma lista, fica o primeiro que o regex deixou) e `padrao` (valor se vazio).
 """
 from __future__ import annotations
 
@@ -61,6 +62,7 @@ class Extrator:
         self.url = url
         self.pagina = pagina if pagina is not None else (contexto if isinstance(contexto, BeautifulSoup) else None)
         self._texto_pagina: str | None = None
+        self._base_url: str | None = None
 
     @property
     def texto_pagina(self) -> str:
@@ -69,8 +71,15 @@ class Extrator:
             self._texto_pagina = texto_de(base) if isinstance(base, Tag) else ""
         return self._texto_pagina
 
+    def _base(self) -> str:
+        """Endereço-base dos links relativos: a tag <base href> da página, se houver; senão o endereço da própria página."""
+        if self._base_url is None:
+            tag = self.pagina.find("base", href=True) if isinstance(self.pagina, BeautifulSoup) else None
+            self._base_url = urljoin(self.url, tag["href"]) if tag and self.url else self.url
+        return self._base_url
+
     def _absoluta(self, valor: str) -> str:
-        return urljoin(self.url, valor) if self.url and valor and not valor.startswith(("data:", "javascript:")) else valor
+        return urljoin(self._base(), valor) if self.url and valor and not valor.startswith(("data:", "javascript:")) else valor
 
     def _css(self, seletor: str, attr: str | None, todos: bool) -> Any:
         if not isinstance(self.contexto, Tag):
@@ -155,6 +164,10 @@ class Extrator:
                 m = re.search(spec["regex"], str(v), re.IGNORECASE)
                 return (m.group(1) if m.groups() else m.group(0)) if m else None
             valor = [x for x in map(aplicar, valor) if x] if isinstance(valor, list) else aplicar(valor)
+        if spec.get("primeiro") and isinstance(valor, list):  # lista filtrada pelo regex → só o primeiro que sobrou
+            valor = valor[0] if valor else None
+        if valor not in (None, "", []) and spec.get("modelo") and not isinstance(valor, list):
+            valor = spec["modelo"].replace("{}", str(valor))  # monta um endereço a partir do trecho lido ('{}' = o trecho)
         if isinstance(valor, list) and spec.get("junta") is not None:
             valor = spec["junta"].join(map(str, valor))
         if spec.get("sem_html") and isinstance(valor, str):  # descrição que vem em HTML → texto corrido

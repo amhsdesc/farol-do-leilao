@@ -80,7 +80,7 @@ def test_seletores(cliente_para):
     lotes = list(Seletores(FONTE_SELETORES, cliente_para(mapa_leiloeiro())).coletar())
     assert [l.id_externo for l in lotes] == ["102", "101"]
     l = normalizar(lotes[1], {"uf": "DF"})
-    assert l.cidade == "Águas Claras" and l.uf == "DF"
+    assert l.cidade == "Brasília" and l.bairro == "Águas Claras" and l.uf == "DF"  # regra: Águas Claras é bairro de Brasília
     assert l.endereco.startswith("Avenida das Araucárias")
     assert l.modalidade == "judicial" and l.ocupacao == "ocupado"
     assert l.valor_avaliacao == Decimal("480000.00")
