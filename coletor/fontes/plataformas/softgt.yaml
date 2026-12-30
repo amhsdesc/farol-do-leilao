@@ -1,0 +1,39 @@
+# Plataforma SoftGT ("Desenvolvido por SoftGT" no rodapé). Confirmada em flexleiloes.com.br.
+# Sem IA, em dois passos:
+#   1) A home ({site}/) lista os lotes abertos em <ul class="chamadas"><li>: título, data e lance de cada praça, situação.
+#      O endereço do lote é {site}/lotes/<id>, mas essa página só tem título e edital.
+#   2) Os detalhes (descrição, avaliação, fotos, edital, matrícula) ficam no pop-up {site}/detalhe-lote/<id>/1/.
+# A home mistura imóveis com veículos e bens diversos: `somente_se` guarda só a categoria IMÓVEIS (#meta-categoria).
+# Data da praça = ENCERRAMENTO da praça (é a data que a Flex mostra como "1º LEILÃO"); a abertura dos lances fica de fora.
+# Título vem no formato "TIPO NO LUGAR - CIDADE/UF": a cidade e a UF saem do fim do título.
+tipo: seletores
+plataforma: softgt
+navegador: false
+listagem:
+  url: "{site}/"
+  item: "ul.chamadas > li"
+  link: {css: "a", attr: href, regex: "lotes/(\\d+)", modelo: "{site}/detalhe-lote/{}/1/"}
+  campos:
+    modalidade: {css: ".item-descricao", regex: "(Aliena[çc][ãa]o Particular)", padrao: "leilão"}
+    data_praca1: {css: ".item-descricao", regex: "(?:1[ºo°]\\s*LEIL[ÃA]O|Aliena[çc][ãa]o Particular):\\s*(\\d{2}/\\d{2}/\\d{4}\\s*-\\s*\\d{1,2}h\\d{0,2})"}
+    valor_praca1: {css: ".item-descricao", regex: "(?:1[ºo°]\\s*LEIL[ÃA]O|Aliena[çc][ãa]o Particular):\\s*\\d{2}/\\d{2}/\\d{4}\\s*-\\s*\\d{1,2}h\\d{0,2}\\s*Lance M[íi]nimo:\\s*R\\$\\s*([\\d.,]+)"}
+    data_praca2: {css: ".item-descricao", regex: "2[ºo°]\\s*LEIL[ÃA]O:\\s*(\\d{2}/\\d{2}/\\d{4}\\s*-\\s*\\d{1,2}h\\d{0,2})"}
+    valor_praca2: {css: ".item-descricao", regex: "2[ºo°]\\s*LEIL[ÃA]O:\\s*\\d{2}/\\d{2}/\\d{4}\\s*-\\s*\\d{1,2}h\\d{0,2}\\s*Lance M[íi]nimo:\\s*R\\$\\s*([\\d.,]+)"}
+detalhe:
+  cache_dias: 3
+  max_por_execucao: 60
+  somente_se: {campo: categoria, regex: "IM[ÓO]VEIS"}
+  campos:
+    url: {url_regex: "detalhe-lote/(\\d+)", modelo: "{site}/lotes/{}"}
+    categoria: "#meta-categoria"
+    titulo: "h2.texto-titulo3"
+    descricao: "span.descricao"
+    cidade: {css: "h2.texto-titulo3", regex: "([^/\\-–]+?)\\s*/\\s*[A-Z]{2}\\s*$"}
+    uf: {css: "h2.texto-titulo3", regex: "/\\s*([A-Z]{2})\\s*$"}
+    valor_avaliacao: {texto_regex: "Avalia[çc][ãa]o:\\s*R\\$\\s*([\\d.,]+)"}
+    processo: {texto_regex: "(\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4})"}
+    matricula: {texto_regex: "Matr[íi]cula\\s*n[º°o.]*\\s*([\\d.]+)"}
+    cartorio: {texto_regex: "Matr[íi]cula\\s*n[º°o.]*\\s*[\\d.]+\\s*do\\s*([^)]{3,40})\\)"}
+    # os botões Edital/Matrícula/IPTU são links iguais; o do edital termina com o nº do leilão (3-4 dígitos), os outros com o do bem (5)
+    edital_url: {css: "a.botaoinfo", attr: href, todos: true, regex: "(.*_\\d{3,4}\\.pdf)$", primeiro: true}
+    fotos: {css: ".fotorama a", attr: href, todos: true}

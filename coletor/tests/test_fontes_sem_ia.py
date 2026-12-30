@@ -123,3 +123,55 @@ def test_dedup_santander_junta_fonte_propria_e_mega():
     m = Lote(**{**base, "id_externo": "X130257", "dados": {"dossie": "02.18692"}})
     assert "santander:218692" in chaves(s, "santander-imoveis")
     assert "santander:218692" in chaves(m, "mega-leiloes")
+
+
+def test_flex_leiloes_softgt_sem_ia(cliente_para):
+    """Flex Leilões (plataforma SoftGT): home com data/lance + pop-up de detalhe com avaliação, fotos e edital. Lote 3011 real."""
+    from coletor.registro import carregar
+    fonte = carregar()["jose-luiz-pereira-vizeu"]
+    assert fonte["tipo"] == "seletores" and fonte["plataforma"] == "softgt"
+    veiculo = '<html><head><base href="https://www.flexleiloes.com.br" /></head><body><div id="meta-categoria">VEÍCULOS LEVES</div><h2 class="texto-titulo3">GOL 1.0 - BRASÍLIA/DF</h2></body></html>'
+    cli = cliente_para({
+        "https://www.flexleiloes.com.br/": "flex_home.html",
+        "https://www.flexleiloes.com.br/detalhe-lote/3011/1/": "flex_detalhe_3011.html",
+        "https://www.flexleiloes.com.br/detalhe-lote/3015/1/": veiculo,
+    })
+    lotes = list(Seletores(fonte, cli).coletar())
+    por_url = {x.url: x for x in lotes}
+    # a home tem 12 cartões; só os que têm detalhe lido E categoria IMÓVEIS entram (o 3015 é "Bens Diversos"; os outros não foram mapeados)
+    assert list(por_url) == ["https://www.flexleiloes.com.br/lotes/3011"]
+    bruto = por_url["https://www.flexleiloes.com.br/lotes/3011"]
+    assert bruto.id_externo == "udcf437ebe6973a99"  # mesmo id de antes (hash do endereço): não duplica o lote que já está no banco
+    lote = normalizar(bruto, {})
+    assert lote.titulo == "APARTAMENTO NA RUA 12 NORTE - ÁGUAS CLARAS/DF" and lote.tipo == "apartamento"
+    assert lote.cidade == "Brasília" and lote.bairro == "Águas Claras" and lote.uf == "DF"  # regra do projeto, não "Taguatinga"
+    assert lote.valor_avaliacao == Decimal("747000.00")
+    assert lote.valor_praca1 == Decimal("747000.00") and lote.valor_praca2 == Decimal("373500.00")
+    assert (lote.data_praca1.day, lote.data_praca1.month, lote.data_praca1.hour, lote.data_praca1.minute) == (2, 2, 17, 10)
+    assert (lote.data_praca2.day, lote.data_praca2.month, lote.data_praca2.hour) == (5, 2, 17)
+    assert lote.matricula == "176471" and lote.cartorio.startswith("3")
+    assert lote.processo == "0703282-80.2017.8.07.0020"
+    assert len(lote.fotos) == 6 and all(f.startswith("https://www.flexleiloes.com.br/arquivos/") for f in lote.fotos)
+    assert lote.edital_url == "https://www.flexleiloes.com.br/arquivos/20261214_94869_3011.pdf"
+    assert lote.ocupacao == "nao_informado"  # a fonte só diz "no estado de ocupação em que se encontram": não afirma nada
+
+
+def test_flex_home_le_data_e_lance_de_cada_cartao_sem_detalhe():
+    from bs4 import BeautifulSoup
+    from coletor.adaptadores.extracao import Extrator
+    from coletor.registro import carregar
+    from .conftest import FIX
+    lst = carregar()["jose-luiz-pereira-vizeu"]["listagem"]
+    pagina = BeautifulSoup((FIX / "flex_home.html").read_text(encoding="utf-8"), "lxml")
+    cards = {}
+    for li in pagina.select(lst["item"]):
+        ex = Extrator(li, url="https://www.flexleiloes.com.br/", pagina=pagina)
+        cards[ex.campo(lst["link"])] = ex.campos(lst["campos"])
+    assert len(cards) == 12
+    c = cards["https://www.flexleiloes.com.br/detalhe-lote/3010/1/"]  # alienação particular (venda direta): uma data e um lance
+    assert c["data_praca1"].startswith("21/01/2027") and c["valor_praca1"] == "176.000,00" and not c.get("data_praca2")
+    assert "Aliena" in c["modalidade"]
+    c = cards["https://www.flexleiloes.com.br/detalhe-lote/2994/1/"]  # três praças e nenhum valor publicado
+    assert c["data_praca1"].startswith("01/02/2027") and not c.get("valor_praca1") and c["data_praca2"].startswith("16/02/2027")
+    c = cards["https://www.flexleiloes.com.br/detalhe-lote/2999/1/"]  # valor da 2ª praça numa linha separada
+    assert c["valor_praca1"] == "12.225,00" and c["valor_praca2"] == "6.112,50"

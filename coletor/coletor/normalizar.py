@@ -605,6 +605,16 @@ def _comitente_do_lote(informado: Any, textos: tuple, padroes: dict[str, Any]) -
     return nome
 
 
+# Regra do projeto: o DF é um município só (Brasília) e a região administrativa é o bairro. Entram aqui só as regiões
+# confirmadas pelo dono do produto; as outras (Taguatinga, Samambaia...) seguem como a fonte escreve, até ele decidir.
+REGIOES_DO_DF_COMO_BAIRRO = {"aguas claras": "Águas Claras"}
+
+
+def cidade_e_bairro_do_df(cidade: str | None, bairro: str | None, uf_lote: str | None) -> tuple[str | None, str | None]:
+    regiao = REGIOES_DO_DF_COMO_BAIRRO.get(simplificar(cidade or "").lower()) if uf_lote == "DF" else None
+    return ("Brasília", regiao) if regiao else (cidade, bairro)
+
+
 def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: datetime | None = None) -> Lote:
     """Converte LoteBruto em Lote. `padroes` preenche campos que a fonte não informa (ex.: uf)."""
     padroes = padroes or {}
@@ -645,6 +655,7 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         limpar(bruto.titulo), limpar(bruto.descricao), limpar(campo("endereco")), nome_lugar(campo("bairro")), cidade_lote, uf_lote
     )
     bairro_lote = nome_lugar(bairro_lote)
+    cidade_lote, bairro_lote = cidade_e_bairro_do_df(cidade_lote, bairro_lote, uf_lote)
     return Lote(
         id_externo=str(bruto.id_externo).strip(),
         url=limpar(bruto.url),

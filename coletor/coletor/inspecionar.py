@@ -22,6 +22,7 @@ from .http import Cliente
 # Assinaturas de softwares usados por leiloeiros. Amplie conforme descobrir novas.
 PLATAFORMAS = {
     "soleon": [r"soleon"],
+    "softgt": [r"softgt"],
     "leilotech": [r"leilotech"],
     "leilao_pro": [r"leilao\.pro"],
     "roisoft": [r"roisoft"],

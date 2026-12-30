@@ -15,11 +15,13 @@ Configuração:
       campos: {...}                       # campos lidos na página do lote
       cache_dias: 30                      # reaproveita o que já foi lido (tabela pagina_cache); omitido = sem cache
       max_por_execucao: 400               # teto de páginas de lote baixadas por coleta (o resto fica pro dia seguinte)
+      somente_se: {campo: categoria, regex: "IM[ÓO]VEIS"}   # descarta o lote cujo campo não casar (listagem mista)
 
 Os campos usam a mini-linguagem de `extracao.py`.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator
 
@@ -90,6 +92,15 @@ class Seletores(Adaptador):
             self._gravar_cache(chave, campos)
         return campos
 
+    @staticmethod
+    def _passa_filtro(campos: dict[str, Any], regra: dict[str, Any] | None) -> bool:
+        """`detalhe.somente_se: {campo: categoria, regex: "IM[ÓO]VEIS"}`: o lote só entra se o campo casar.
+        Para listagens que misturam imóveis com veículos e bens diversos. Campo vazio = não entra."""
+        if not regra:
+            return True
+        valor = campos.get(regra["campo"])
+        return bool(valor) and re.search(regra["regex"], str(valor), re.IGNORECASE) is not None
+
     def _urls_listagem(self) -> Iterator[str]:
         lst = self.fonte.get("listagem") or {}
         modelo = lst.get("url")
@@ -128,6 +139,8 @@ class Seletores(Adaptador):
                 novos += 1
                 if link and det.get("campos"):
                     campos.update(self._detalhe(link, det, baixadas))
+                if not self._passa_filtro(campos, det.get("somente_se")):
+                    continue
                 lote = self.montar(campos, url=link)
                 if lote:
                     yield lote
