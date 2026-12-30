@@ -17,7 +17,7 @@ $log = "$raiz\dados\coleta-caixa.log"
 if (Test-Path "$raiz\.env") {
     $extra = Select-String -Path "$raiz\.env" -Pattern "^FAROL_CAIXA_EXTRA=(.+)$" | Select-Object -First 1
     if ($extra) {
-        $ids = $extra.Matches[0].Groups[1].Value.Trim() -split "[ ,]+" | Where-Object { $_ }
+        $ids = @($extra.Matches[0].Groups[1].Value.Trim() -split "[ ,]+" | Where-Object { $_ })
         $env:CAIXA_DETALHE_SEGUNDOS = "2400"
         $env:FONTE_MAX_SEGUNDOS = "5400"
         & "$raiz\.venv\Scripts\python.exe" -m coletor coletar @ids *>> $log
@@ -36,7 +36,7 @@ if ((Test-Path "$raiz\.env") -and (Select-String -Path "$raiz\.env" -Pattern "^F
 if (Test-Path "$raiz\.env") {
     $locais = Select-String -Path "$raiz\.env" -Pattern "^FAROL_LOCAL_FONTES=(.+)$" | Select-Object -First 1
     if ($locais) {
-        $ids = $locais.Matches[0].Groups[1].Value.Trim() -split "[ ,]+" | Where-Object { $_ }
+        $ids = @($locais.Matches[0].Groups[1].Value.Trim() -split "[ ,]+" | Where-Object { $_ })
         & "$raiz\.venv\Scripts\python.exe" -m coletor coletar @ids *>> $log
     }
 }

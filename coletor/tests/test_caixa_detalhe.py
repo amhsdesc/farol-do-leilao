@@ -271,3 +271,19 @@ def test_fotos_por_endereco_marca_imovel_sem_foto():
     ad = CaixaCSV(_fonte(detalhe=False), cli, conn=BancoFotos([]))
     lotes = list(ad.coletar())
     assert all(l.fotos == [] and l.dados["caixa_foto"]["achou"] is False for l in lotes)
+
+
+def test_estado_das_fotos_e_lido_antes_das_paginas_de_detalhe():
+    """O banco derruba a conexão parada durante as páginas de detalhe: nenhuma consulta pode ficar para depois."""
+    pedidos: list[str] = []
+    cli = _cliente({_detalhe_de(i): DETALHE for i in IDS_DF}, pedidos)
+
+    class BancoQueCai(BancoFotos):
+        def execute(self, sql, *a, **k):
+            assert _detalhe_de(IDS_DF[0]) not in pedidos, "consulta depois das páginas de detalhe"
+            super().execute(sql, *a, **k)
+
+    ad = CaixaCSV(_fonte(), cli, conn=BancoQueCai([]))
+    list(ad.coletar())
+    assert _detalhe_de(IDS_DF[0]) in pedidos
+    assert any(av.startswith("fotos da Caixa:") and "não verificadas" not in av for av in ad.avisos)
