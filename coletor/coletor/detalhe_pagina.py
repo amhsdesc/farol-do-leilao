@@ -129,6 +129,8 @@ class LeitorDePagina:
         self.max_n = int(self.config.get("max_por_execucao") or 150)
         self.max_s = float(self.config.get("max_segundos") or 600)
         self.validade = timedelta(days=float(self.config.get("cache_dias") or 30))
+        # assinatura dos campos pedidos: se o YAML ganhar campo novo, as páginas já lidas são relidas (aos poucos, pelo teto da rodada)
+        self.assinatura = ",".join(sorted(self.config.get("campos") or {}))
         self.lidas = self.falhas = self.seguidas = 0
         self.parou = False
         self._inicio = agora()
@@ -147,7 +149,7 @@ class LeitorDePagina:
             if dados.get("falhou_em"):
                 if agora - em < timedelta(hours=RETENTAR_FALHA_HORAS):
                     return bruto
-            elif agora - em < self.validade:
+            elif agora - em < self.validade and dados.get("_sig") == self.assinatura:
                 aplicar(bruto, dados)
                 return bruto
         if self.parou or self.lidas >= self.max_n or self._agora() - self._inicio > self.max_s:
@@ -171,7 +173,7 @@ class LeitorDePagina:
             return bruto
         self.lidas += 1
         self.seguidas = 0
-        self.cache.gravar(chave, {**campos, "lido_em": agora.isoformat(timespec="seconds")})
+        self.cache.gravar(chave, {**campos, "lido_em": agora.isoformat(timespec="seconds"), "_sig": self.assinatura})
         aplicar(bruto, campos)
         return bruto
 
