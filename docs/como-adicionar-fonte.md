@@ -48,6 +48,25 @@ Dicas:
 - Deixe de fora o que o site não informa. Nunca preencha ocupação por padrão.
 - `padroes: {uf: DF}` preenche a UF quando o site é de um estado só.
 
+## 4b. Completar com a página de cada lote (`detalhe_pagina`)
+
+Quando a listagem não traz área, matrícula, ocupação, edital, processo ou fotos mas a página do lote traz, acrescente ao YAML da
+fonte (qualquer tipo de adaptador) um bloco `detalhe_pagina` (`coletor/detalhe_pagina.py`, sem IA):
+
+```yaml
+detalhe_pagina:
+  max_por_execucao: 150   # páginas lidas por rodada; o resto fica para as próximas (cache em pagina_cache, chave pg:<url>)
+  max_segundos: 900
+  cache_dias: 30
+  campos:                 # mesma linguagem do Extrator: css/attr/regex, texto_regex, ld_json, json (+ modelo, modelo_cada, unico)
+    matricula: {texto_regex: "matr[íi]cula n[ºo]\\s*([\\d.]*\\d)"}
+```
+
+Só preenche o que a listagem deixou vazio. Para páginas que embutem JSON (Inertia/Nuxt) use `formato: json_em_atributo`.
+Regras: ocupação só com frase que afirma ("imóvel encontra-se ocupado"; "área ocupada pelo Banco" não vale);
+`unico: true` descarta número de processo ambíguo; o edital vai para `edital_url` e só é servido por `/ir/<lote>`.
+Se o site recusar (403/429) ou o robots.txt não permitir, a fonte para de ler páginas; nada é contornado.
+
 ## 5. Testar
 
 ```

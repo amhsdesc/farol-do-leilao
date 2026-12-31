@@ -7,7 +7,7 @@ site: https://www.megaleiloes.com.br
 tipo: seletores
 uf: [todas]
 intervalo_segundos: 1
-max_segundos: 2400   # fonte grande: ~1 lote/s para gravar no banco; o padrão (1200 s) cortava a fila no meio
+max_segundos: 3300   # fonte grande: ~1 lote/s para gravar + até 900 s lendo páginas de lote (detalhe_pagina); o padrão (1200 s) cortava a fila no meio
 listagem:
   url: https://www.megaleiloes.com.br/imoveis?pagina={pagina}
   pagina_inicial: 1
@@ -41,3 +41,17 @@ detalhe:
     matricula: {texto_regex: "Matr[íi]cula\\(s\\):\\s*([\\d.]*\\d)"}
     cartorio: {texto_regex: "Cart[óo]rio:\\s*([^.]+?)\\s*\\."}
     dossie: {texto_regex: "Dossi[eê]:\\s*(\\d{2}\\.\\d+)"}
+
+# Descrição do lote (primeiro bloco de #tab-description; mais abaixo a página repete outros lotes do mesmo leilão).
+# "Valor de Avaliação R$ 0,00 (Não informado)" na página: o site não informa avaliação, então não lemos.
+detalhe_pagina:
+  max_por_execucao: 250
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    area_terreno: {css: "#tab-description .content", regex: "terr\\.?\\s*([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    area_privativa: {css: "#tab-description .content", regex: "constr[^\\d]{0,40}?([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    area_total: {css: "#tab-description .content", regex: "[áa]rea\\s+(?:total|[úu]til|privativa)[^\\d]{0,15}([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    ocupacao: {css: "#tab-description .content", regex: "(?i)(im[óo]vel\\s+(?:encontra-se\\s+)?(?:des)?ocupado)"}
+    processo: {css: "#tab-description .content", regex: "(\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4})"}
+    edital_url: {css: "a.btn-download[href*='edital']", attr: href, primeiro: true}

@@ -37,4 +37,28 @@ campos:
   data_praca2: {json: "values[1].end"}
   modalidade: {json: "partner.type.name"}
   comitente: {json: "partner.company.name"}
+  # o mesmo "lot" da página do lote vem na lista: foto, área, rua e quartos (não entram em nenhum outro campo)
+  endereco: {json: street}
+  area_total: {json: sizes}
+  quartos: {json: dormitories}
+  vagas: {json: garage_spaces}
+  processo: {json: process_number}
+  fotos: {json: "images[*].name", modelo_cada: "https://d1etsb4iun2r36.cloudfront.net/auctions/lots/images/intern_{}"}
 coleta: local
+# A lista nem sempre traz tudo: a página do lote (JSON do Inertia no atributo data-page) completa o que faltar
+# (sem IA; ver coletor/detalhe_pagina.py). Edital = PDF do leilão (auction.notices); matrícula = arquivo do lote.
+detalhe_pagina:
+  formato: json_em_atributo
+  seletor: "[data-page]"
+  attr: data-page
+  max_por_execucao: 200
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    endereco: {json: "props.lot.street"}
+    area_total: {json: "props.lot.sizes"}
+    quartos: {json: "props.lot.dormitories"}
+    vagas: {json: "props.lot.garage_spaces"}
+    processo: {json: "props.lot.process_number"}
+    fotos: {json: "props.lot.images[*].name", modelo_cada: "https://d1etsb4iun2r36.cloudfront.net/auctions/lots/images/intern_{}"}
+    edital_url: {json: "props.lot.auction.notices", modelo: "https://d1etsb4iun2r36.cloudfront.net/auctions/{}"}

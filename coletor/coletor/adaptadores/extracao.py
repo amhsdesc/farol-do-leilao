@@ -101,6 +101,37 @@ class Extrator:
                 valores.append(v)
         return valores if todos else (valores[0] if valores else None)
 
+    def _ld_json(self, chave: str) -> Any:
+        """Valor da primeira chave `chave` nos blocos <script type="application/ld+json"> da página."""
+        import json
+
+        if not isinstance(self.pagina, BeautifulSoup):
+            return None
+
+        def achar(o: Any) -> Any:
+            if isinstance(o, dict):
+                if o.get(chave) not in (None, "", []):
+                    return o[chave]
+                for v in o.values():
+                    r = achar(v)
+                    if r not in (None, "", []):
+                        return r
+            elif isinstance(o, list):
+                for v in o:
+                    r = achar(v)
+                    if r not in (None, "", []):
+                        return r
+            return None
+
+        for sc in self.pagina.find_all("script", attrs={"type": "application/ld+json"}):
+            try:
+                r = achar(json.loads(sc.string or sc.get_text() or ""))
+            except ValueError:
+                continue
+            if r not in (None, "", []):
+                return r
+        return None
+
     def _rotulo(self, rotulo: str) -> str | None:
         """Valor que acompanha um rótulo: '<li>Endereço: X</li>', '<dt>Endereço</dt><dd>X</dd>',
         '<li><b>Endereço:</b> X</li>'. Usa a estrutura do HTML para não engolir o campo seguinte."""
@@ -153,8 +184,13 @@ class Extrator:
             rotulos = spec["rotulo"] if isinstance(spec["rotulo"], list) else [spec["rotulo"]]
             valor = next((v for r in rotulos if (v := self._rotulo(r))), None)
         elif "texto_regex" in spec:
-            m = re.search(spec["texto_regex"], self.texto_pagina, re.IGNORECASE)
-            valor = (m.group(1) if m.groups() else m.group(0)) if m else None
+            if spec.get("todos"):
+                valor = [(m.group(1) if m.groups() else m.group(0)) for m in re.finditer(spec["texto_regex"], self.texto_pagina, re.IGNORECASE)]
+            else:
+                m = re.search(spec["texto_regex"], self.texto_pagina, re.IGNORECASE)
+                valor = (m.group(1) if m.groups() else m.group(0)) if m else None
+        elif "ld_json" in spec:
+            valor = self._ld_json(spec["ld_json"])
         elif "url_regex" in spec:
             m = re.search(spec["url_regex"], self.url)
             valor = (m.group(1) if m.groups() else m.group(0)) if m else None
@@ -164,10 +200,15 @@ class Extrator:
                 m = re.search(spec["regex"], str(v), re.IGNORECASE)
                 return (m.group(1) if m.groups() else m.group(0)) if m else None
             valor = [x for x in map(aplicar, valor) if x] if isinstance(valor, list) else aplicar(valor)
+        if isinstance(valor, list) and spec.get("unico"):  # só vale se todos os achados forem o mesmo valor (senão é ambíguo)
+            distintos = {str(v) for v in valor}
+            valor = valor[0] if len(distintos) == 1 else None
         if spec.get("primeiro") and isinstance(valor, list):  # lista filtrada pelo regex → só o primeiro que sobrou
             valor = valor[0] if valor else None
         if valor not in (None, "", []) and spec.get("modelo") and not isinstance(valor, list):
             valor = spec["modelo"].replace("{}", str(valor))  # monta um endereço a partir do trecho lido ('{}' = o trecho)
+        if isinstance(valor, list) and spec.get("modelo_cada"):  # monta o endereço de cada item ('{}' = o item)
+            valor = [spec["modelo_cada"].replace("{}", str(v)) for v in valor if v not in (None, "")]
         if isinstance(valor, list) and spec.get("junta") is not None:
             valor = spec["junta"].join(map(str, valor))
         if spec.get("sem_html") and isinstance(valor, str):  # descrição que vem em HTML → texto corrido
