@@ -32,6 +32,21 @@ def conexao_perdida(conn) -> bool:
 PARADA_MAX_SEGUNDOS = 20  # conexão sem uso por mais que isso é testada antes de gravar
 
 
+ESPERAS_RECONEXAO = (5, 15, 30, 60, 120)  # segundos entre tentativas: queda de rede/DNS costuma passar em minutos
+
+
+def _conectar_com_tentativas():
+    """Abre conexão nova; se a rede ou o DNS falhar na hora, tenta de novo em vez de perder a rodada inteira."""
+    for i, espera in enumerate((*ESPERAS_RECONEXAO, None)):
+        try:
+            return conectar()
+        except Exception as e:  # noqa: BLE001
+            if espera is None:
+                raise
+            log.warning("Sem conexão com o banco (%s); nova tentativa em %ss (%d/%d).", str(e).splitlines()[0][:120], espera, i + 1, len(ESPERAS_RECONEXAO))
+            time.sleep(espera)
+
+
 def _viva_ou_nova(conn, abertas: list):
     """Devolve conn se ela responde; senão abre uma nova (guardada em `abertas` para fechar no fim).
     A leitura das páginas do site pode deixar a conexão parada por minutos e o banco a derruba."""
@@ -42,7 +57,7 @@ def _viva_ou_nova(conn, abertas: list):
             return conn
     except Exception:  # noqa: BLE001
         _desfazer(conn)
-    nova = conectar()
+    nova = _conectar_com_tentativas()
     abertas.append(nova)
     log.warning("Conexão com o banco tinha caído; reaberta antes de gravar.")
     return nova
