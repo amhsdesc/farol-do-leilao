@@ -127,3 +127,13 @@ def test_cache_vencido_e_relido_e_falha_antiga_e_retentada():
     assert leitor.completar(_lote(1)).area_terreno == "300,00"
     leitor.completar(_lote(2))
     assert len(cli.chamadas) == 2
+
+
+def test_campo_novo_no_yaml_faz_reler_paginas_ja_lidas():
+    cache, cli = CacheFalso(), ClienteFalso()
+    LeitorDePagina(_fonte(), cli, cache).completar(_lote(1))
+    outra = {"id": "f", "detalhe_pagina": {"campos": {**CAMPOS, "matricula": {"texto_regex": r"matr[íi]cula (\\d+)"}}}}
+    LeitorDePagina(outra, cli, cache).completar(_lote(1))
+    assert len(cli.chamadas) == 2
+    LeitorDePagina(outra, cli, cache).completar(_lote(1))  # mesma assinatura: do cache
+    assert len(cli.chamadas) == 2

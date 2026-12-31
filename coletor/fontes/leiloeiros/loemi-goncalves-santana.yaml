@@ -46,7 +46,8 @@ campos:
   fotos: {json: "images[*].name", modelo_cada: "https://d1etsb4iun2r36.cloudfront.net/auctions/lots/images/intern_{}"}
 coleta: local
 # A lista nem sempre traz tudo: a página do lote (JSON do Inertia no atributo data-page) completa o que faltar
-# (sem IA; ver coletor/detalhe_pagina.py). Edital = PDF do leilão (auction.notices); matrícula = arquivo do lote.
+# (sem IA; ver coletor/detalhe_pagina.py). Edital = PDF do leilão (auction.notices). Matrícula e áreas vêm do texto da descrição.
+# Ocupação não é lida: o texto só diz, em geral, que o interessado deve verificar a ocupação (não afirma nada).
 detalhe_pagina:
   formato: json_em_atributo
   seletor: "[data-page]"
@@ -61,4 +62,8 @@ detalhe_pagina:
     vagas: {json: "props.lot.garage_spaces"}
     processo: {json: "props.lot.process_number"}
     fotos: {json: "props.lot.images[*].name", modelo_cada: "https://d1etsb4iun2r36.cloudfront.net/auctions/lots/images/intern_{}"}
+    matricula: {json: "props.lot.description", regex: "Matr[íi]cula imobili[áa]ria:\\s*([\\d.]*\\d)"}
+    cartorio: {json: "props.lot.description", regex: "Matr[íi]cula imobili[áa]ria:[^,]*,\\s*d[oa]s?\\s+([^.]+?)\\s*(?:\\.|$)"}
+    area_privativa: {json: "props.lot.description", regex: "[áa]rea privativa de ([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    area_terreno: {json: "props.lot.description", regex: "[áa]rea do terreno de ([\\d.]*\\d(?:,\\d+)?)\\s*m"}
     edital_url: {json: "props.lot.auction.notices", modelo: "https://d1etsb4iun2r36.cloudfront.net/auctions/{}"}
