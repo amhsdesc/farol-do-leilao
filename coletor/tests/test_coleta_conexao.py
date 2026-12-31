@@ -113,3 +113,25 @@ def test_fonte_que_nao_entrega_lote_fecha_a_execucao_em_conexao_nova(monkeypatch
     monkeypatch.setattr(coleta, "conectar", lambda *a, **k: nova)
     coleta.executar({"id": "f", "tipo": "x"}, ConexaoCaiuParada())
     assert finalizadas == [nova]
+
+
+def test_reconexao_tenta_de_novo_quando_a_rede_falha(monkeypatch):
+    from coletor import coleta
+    chamadas = []
+    def conectar():
+        chamadas.append(1)
+        if len(chamadas) < 3:
+            raise OSError("failed to resolve host")
+        return "conexao"
+    monkeypatch.setattr(coleta, "conectar", conectar)
+    monkeypatch.setattr(coleta.time, "sleep", lambda s: None)
+    assert coleta._conectar_com_tentativas() == "conexao" and len(chamadas) == 3
+
+
+def test_reconexao_desiste_depois_das_tentativas(monkeypatch):
+    import pytest
+    from coletor import coleta
+    monkeypatch.setattr(coleta, "conectar", lambda: (_ for _ in ()).throw(OSError("sem rede")))
+    monkeypatch.setattr(coleta.time, "sleep", lambda s: None)
+    with pytest.raises(OSError):
+        coleta._conectar_com_tentativas()
