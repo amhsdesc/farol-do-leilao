@@ -129,6 +129,81 @@ def cmd_inspecionar(a):
     print(f"Amostras salvas em: {rel.pasta}")
 
 
+def _amostrar_uma(a, nome):
+    """Baixa poucas páginas de lote de uma fonte e mostra o que a página tem e o banco não (não grava no banco)."""
+    from .amostrar import analisar_html, comparar, salvar
+    from .http import BloqueadoPorRobots, Cliente
+    from .registro import carregar
+    import httpx
+    fonte = carregar().get(nome)
+    if not fonte:
+        raise SystemExit(f"Fonte desconhecida: {nome}")
+    with conectar() as conn, conn.cursor() as cur:
+        cur.execute(
+            """select l.id, l.url, l.titulo, l.valor_avaliacao, l.lance_minimo, l.data_praca1, l.fotos, l.edital_url, l.ocupacao,
+                      l.aceita_financiamento, l.processo, i.matricula, coalesce(i.area_privativa, i.area_total, i.area_terreno) area
+               from lote l left join imovel i on i.id = l.imovel_id
+               where l.fonte_id = %s and l.status = 'ativo' and l.url is not null
+               order by (l.valor_avaliacao is null)::int + (coalesce(array_length(l.fotos,1),0) = 0)::int
+                        + (l.data_praca1 is null)::int + (l.edital_url is null)::int desc, random()
+               limit 200""", (nome,))
+        candidatos = cur.fetchall()
+    vistos, lotes = set(), []
+    for c in candidatos:  # uma página por endereço (algumas fontes apontam todos os lotes para a mesma busca)
+        if c["url"] not in vistos:
+            vistos.add(c["url"])
+            lotes.append(c)
+        if len(lotes) >= a.n:
+            break
+    if not lotes:
+        print("Nenhum lote ativo com endereço próprio nesta fonte (se a fonte é por planilha, o link aponta para a busca do site).")
+        return
+    cliente = Cliente(intervalo=max(2.0, float(fonte.get("intervalo_segundos") or 2)), cabecalhos=fonte.get("cabecalhos"),
+                      verificar_tls=fonte.get("verificar_tls", True))
+    pasta = config.pasta_dados / "amostras" / nome
+    resumo = []
+    for l in lotes:
+        print(f"\n=== lote {l['id']}: {(l['titulo'] or '')[:70]}")
+        print(f"    {l['url']}")
+        try:
+            r = cliente.get(l["url"], tentativas=1)
+        except BloqueadoPorRobots:
+            print("    robots.txt do site não permite abrir esta página: parei aqui.")
+            continue
+        except httpx.HTTPStatusError as e:
+            print(f"    o site recusou ({e.response.status_code}): não há o que fazer daqui, não tentamos contornar.")
+            continue
+        except httpx.HTTPError as e:
+            print(f"    falha de rede: {type(e).__name__}")
+            continue
+        salvar(pasta, f"{l['id']}.html", r.text)
+        an = analisar_html(r.text)
+        print(f"    página: {an['tamanho_texto']} caracteres de texto, {an['fotos']} foto(s), {an['valores_em_reais']} valor(es) em R$")
+        if an["tamanho_texto"] < 400:
+            print("    (quase sem texto: a página provavelmente é montada por JavaScript; veja `chaves_json` abaixo)")
+        lote = dict(l)
+        lote["fotos"] = l["fotos"] or []
+        achados = comparar(lote, an)
+        for campo, vista in achados:
+            print(f"    FALTA NO BANCO e a página mostra → {campo}: {vista}")
+        if not achados:
+            print("    nada a mais na página do que já temos")
+        if an["chaves_json"]:
+            print(f"    chaves de dados embutidas: {', '.join(an['chaves_json'][:25])}")
+        resumo.append({"lote": l["id"], "achados": [c for c, _ in achados]})
+    from collections import Counter
+    cont = Counter(c for r in resumo for c in r["achados"])
+    print(f"\n--- {nome}: {len(resumo)} página(s) lidas")
+    for campo, n in cont.most_common():
+        print(f"    {campo}: a página mostra em {n} de {len(resumo)} e o banco não tem")
+    print(f"HTML salvo em: {pasta}")
+
+
+def cmd_amostrar_lote(a):
+    for nome in a.fonte:
+        _amostrar_uma(a, nome)
+
+
 def cmd_nova_fonte(a):
     from .inspecionar import nova_fonte
     arq = nova_fonte(a.url, [u.upper() for u in a.uf], a.nome)
@@ -554,6 +629,10 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("url")
     s.add_argument("--sem-navegador", action="store_true")
     s.set_defaults(f=cmd_inspecionar)
+    s = sub.add_parser("amostrar-lote", help="baixa poucas páginas de lote de uma fonte e mostra o que a página tem e o banco não")
+    s.add_argument("fonte", nargs="+", help="uma ou mais fontes (ex.: santander-imoveis portal-zuk caixa-rj)")
+    s.add_argument("--n", type=int, default=3)
+    s.set_defaults(f=cmd_amostrar_lote)
     s = sub.add_parser("sondar", help="diz por que as fontes sem lotes estão vazias (sem IA)")
     s.add_argument("ids", nargs="*")
     s.set_defaults(f=cmd_sondar)
