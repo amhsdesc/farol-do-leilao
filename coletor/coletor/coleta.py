@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .adaptadores import TIPOS, ErroDeFonte
+from .detalhe_pagina import CachePagina, LeitorDePagina
 from .banco import conectar
 from .config import config
 from .http import Cliente
@@ -83,8 +84,14 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
     concluida, mensagem = False, None
     abertas: list = []  # conexões que abrimos aqui por a original ter caído; fechadas no fim
     atual, ultimo_uso = conn, time.monotonic()
+    lotes = adaptador.coletar()
+    leitor = cache_pg = None
+    if fonte.get("detalhe_pagina"):  # completa cada lote com o que a página dele diz (sem IA; ver detalhe_pagina.py)
+        cache_pg = CachePagina()
+        leitor = LeitorDePagina(fonte, cliente, cache_pg)
+        lotes = leitor.envolver(lotes)
     try:
-        for bruto in adaptador.coletar():
+        for bruto in lotes:
             if time.monotonic() - ultimo_uso > PARADA_MAX_SEGUNDOS:
                 # a leitura das páginas do site deixa o banco parado por minutos: testa e reabre se preciso
                 testada = _viva_ou_nova(atual, abertas)
@@ -115,8 +122,12 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
         mensagem = f"{type(e).__name__}: {e}"
         _desfazer(atual)
     finally:
+        if cache_pg is not None:
+            cache_pg.fechar()
         if proprio:
             cliente.fechar()
+    if leitor is not None and (leitor.lidas or leitor.falhas):
+        adaptador.avisos.append(f"páginas de lote: {leitor.lidas} lidas, {leitor.falhas} falhas")
 
     c.erros += len(adaptador.erros)
     if adaptador.erros:

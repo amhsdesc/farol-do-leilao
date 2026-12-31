@@ -35,3 +35,16 @@ campos:
   lance_minimo: {css: ".card-property-price-value", regex: "(R\\$\\s*[\\d.,]+)"}
   data_praca1: {css: ".card-property-price-data"}
   fotos: {css: "img[src*='imagens.portalzuk']", attr: src, todos: true}   # miniatura do card
+
+# Página do lote (sem IA; ver coletor/detalhe_pagina.py): área, ocupação, matrícula, edital e processo, que o card não traz.
+# Processo só vale se a página citar um único número (ela cita outros nos cards "Veja também"). A página não mostra avaliação.
+detalhe_pagina:
+  max_por_execucao: 250
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    area_terreno: {texto_regex: "Metragem terreno\\s*([\\d.,]+)\\s*m"}
+    area_privativa: {texto_regex: "Metragem constru[ií]da\\s*([\\d.,]+)\\s*m"}
+    ocupacao: "div.property-status .property-status-title"
+    matricula: {css: "#itens_matricula", regex: "^\\s*([\\d.]*\\d)"}
+    edital_url: {css: "a:has(.property-documents-item-label:-soup-contains('Edital'))", attr: href}

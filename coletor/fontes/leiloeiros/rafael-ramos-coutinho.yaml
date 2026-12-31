@@ -11,3 +11,14 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+
+# Página do lote (sem IA; ver coletor/detalhe_pagina.py): fotos (ld+json), área construída e edital ("EDITAL E DOCUMENTOS").
+detalhe_pagina:
+  max_por_execucao: 150
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    area_privativa: {texto_regex: "([\\d.]*\\d(?:,\\d+)?)\\s*m[²2]\\s+de\\s+[áa]rea\\s+constru"}
+    matricula: {texto_regex: "matr[íi]cula n[ºo]\\s*([\\d.]*\\d)"}
+    edital_url: {css: "#collapseDocumentos a[href$='.pdf']", attr: href, primeiro: true}
+    fotos: {ld_json: image}

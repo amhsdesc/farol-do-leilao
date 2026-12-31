@@ -11,3 +11,15 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
+
+# Página do lote (sem IA; ver coletor/detalhe_pagina.py): avaliação, área, matrícula e fotos (ld+json da página).
+# O link "ver documentos" da página aponta para uma pasta do Google Drive: não é edital, então não entra.
+detalhe_pagina:
+  max_por_execucao: 150
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    valor_avaliacao: {texto_regex: "AVALIA[ÇC][ÃA]O\\s*R\\$\\s*([\\d.,]+)"}
+    area_total: {texto_regex: "[ÁA]rea de ([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    matricula: {texto_regex: "matr[íi]cula n[ºo]\\s*([\\d.]*\\d)"}
+    fotos: {ld_json: image}

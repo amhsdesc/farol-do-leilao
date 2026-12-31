@@ -21,3 +21,16 @@ expandir_eventos:
 max_paginas_lista: 30
 max_lotes: 600
 navegador: false
+
+# Página do lote (sem IA; ver coletor/detalhe_pagina.py): fotos, áreas, matrícula, ocupação e processo.
+detalhe_pagina:
+  max_por_execucao: 150
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    fotos: {css: "img[src*='/images/lot/']", attr: src, todos: true}
+    area_terreno: {texto_regex: "[áa]rea de terreno:?\\s*([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    area_privativa: {texto_regex: "[áa]rea constru[íi]da:?\\s*([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    matricula: {texto_regex: "matr[íi]cula:?\\s*n[ºo]\\s*([\\d.]*\\d)"}
+    ocupacao: {texto_regex: "(im[óo]vel (?:des)?ocupado)"}
+    processo: {texto_regex: "(\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4})", todos: true, unico: true}

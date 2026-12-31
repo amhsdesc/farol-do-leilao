@@ -27,3 +27,15 @@ campos:
   data_praca1: {texto_regex: "(\\d{1,2}/\\d{1,2} às \\d{1,2}h(?:\\d{2})?)"}
   descricao: {css: "i.compartilhar", attr: onclick, regex: "_compartilhar\\('(.*?)', '"}
   fotos: {css: "img.foto", attr: src, todos: true}   # card traz só a 1ª foto: /imagem/imovel/<id>_1.jpg (endereço relativo vira absoluto)
+
+# Página do imóvel (div.box-description): área, matrícula e ocupação, quando o texto afirma.
+# A ocupação usa frase exata ("o imóvel encontra-se ocupado"): "área ocupada pelo Banco" não é ocupação do imóvel.
+detalhe_pagina:
+  max_por_execucao: 250
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    area_terreno: {css: "div.box-description", regex: "terreno com ([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    area_privativa: {css: "div.box-description", regex: "edifica[çc][ãa]o com ([\\d.]*\\d(?:,\\d+)?)\\s*m"}
+    matricula: {css: "div.box-description", regex: "matr[íi]cula\\s+(?:n[ºo.]*\\s*)?([\\d.]*\\d)"}
+    ocupacao: {css: "div.box-description", regex: "(?i)(im[óo]vel\\s+encontra-se\\s+(?:des)?ocupado)"}

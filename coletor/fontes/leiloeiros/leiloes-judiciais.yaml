@@ -47,3 +47,14 @@ campos:
   data_praca1: {json: dt_fechamento, regex: "^(\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2})"}
   leiloeiro: {json: nm_leiloeiro}
   fotos: {json: "fotos[0].nm_path_completo"}
+
+# Página do lote (sem IA; ver coletor/detalhe_pagina.py): matrícula, ocupação e processo (só se a página citar um número).
+# Os lotes costumam não ter foto no site ("nao-disponivel.jpg"), então fotos não são lidas aqui.
+detalhe_pagina:
+  max_por_execucao: 150
+  max_segundos: 900
+  cache_dias: 30
+  campos:
+    matricula: {texto_regex: "matr[íi]cula n[ºo]\\s*([\\d.]*\\d)"}
+    ocupacao: {texto_regex: "(im[óo]vel (?:des)?ocupado)"}
+    processo: {texto_regex: "(\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4})", todos: true, unico: true}
