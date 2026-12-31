@@ -11,7 +11,7 @@ from .detalhe_pagina import CachePagina, LeitorDePagina
 from .banco import conectar
 from .config import config
 from .http import Cliente
-from .normalizar import normalizar
+from .normalizar import lote_de_teste, normalizar
 from .repositorio import Contadores, Repositorio
 
 log = logging.getLogger(__name__)
@@ -121,6 +121,8 @@ def executar(fonte: dict[str, Any], conn, cliente: Cliente | None = None, **kw_a
                 raise ErroDeFonte(f"Tempo esgotado ({limite:.0f}s) nesta fonte; coleta interrompida e retomada na próxima rodada.")
             try:
                 lote = normalizar(bruto, adaptador.padroes)
+                if lote_de_teste(lote.titulo):  # cadastro de teste do leiloeiro ("comitente para teste"): não é imóvel
+                    continue
                 repo.gravar(fonte_id, lote, execucao_id, c)
                 ultimo_uso = time.monotonic()
             except Exception as e:  # um lote ruim não derruba a fonte
