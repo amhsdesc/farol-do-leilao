@@ -165,7 +165,7 @@ def test_adaptador_repassa_o_que_ja_foi_lido_sem_buscar_de_novo():
     campos = ler_detalhe(DETALHE)
     # a chave da lista = "lance_minimo|modalidade" como vêm no CSV, para o cache valer
     chave = "689.000,00|2º Leilão SFI"
-    banco = Banco([{"id_externo": IDS_DF[0], "d": {"v": 2, "lido_em": agora, "chave_lista": chave, "campos": campos}}])
+    banco = Banco([{"id_externo": IDS_DF[0], "d": {"v": 3, "lido_em": agora, "chave_lista": chave, "campos": campos}}])
     ad = CaixaCSV(_fonte(), cli, conn=banco)  # com banco, o detalhe liga sozinho
     lotes = {l.id_externo: l for l in ad.coletar()}
     assert normalizar(lotes[IDS_DF[0]]).aceita_fgts is True
@@ -287,3 +287,15 @@ def test_estado_das_fotos_e_lido_antes_das_paginas_de_detalhe():
     list(ad.coletar())
     assert _detalhe_de(IDS_DF[0]) in pedidos
     assert any(av.startswith("fotos da Caixa:") and "não verificadas" not in av for av in ad.avisos)
+
+
+def test_documentos_matricula_e_edital():
+    from coletor.adaptadores.caixa_detalhe import ler_detalhe
+    html = ("<html><body><p>Matrícula: 123</p>"
+            "<a href=\"# javascript:ExibeDoc('/editais/matricula/RJ/1444414977613.pdf')\">Baixar matrícula do imóvel</a>"
+            "<a href=\"#\" onclick=\"javascript:ExibeDoc('/editais/EL0123_2026.pdf')\">Baixar edital e anexos</a>"
+            "<a href=\"#\" onclick=\"ExibeDoc('/outro/x.pdf')\">outro</a></body></html>")
+    d = ler_detalhe(html)
+    assert d["matricula_url"] == "https://venda-imoveis.caixa.gov.br/editais/matricula/RJ/1444414977613.pdf"
+    assert d["edital_url"] == "https://venda-imoveis.caixa.gov.br/editais/EL0123_2026.pdf"
+    assert "edital_url" not in ler_detalhe(html.replace("/editais/EL0123_2026.pdf", "/outro/y.pdf"))

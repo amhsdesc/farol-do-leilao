@@ -183,6 +183,18 @@ def ler_detalhe(html: str) -> dict[str, Any]:
     if averb:
         saida["averbacao_leiloes_negativos"] = averb[:80]
 
+    # --- documentos: a página abre PDFs por javascript:ExibeDoc('/editais/...'). A matrícula tem caminho próprio
+    #     (/editais/matricula/<UF>/<imóvel>.pdf); qualquer outro documento em /editais/ é o edital do leilão.
+    for m in re.finditer(r"""ExibeDoc\(\s*['"]([^'"]+\.pdf)['"]\s*\)""", html, re.I):
+        caminho = m.group(1)
+        if not caminho.startswith("/editais/"):
+            continue
+        url = "https://venda-imoveis.caixa.gov.br" + caminho
+        if "/matricula/" in caminho.lower():
+            saida.setdefault("matricula_url", url)
+        else:
+            saida.setdefault("edital_url", url)
+
     # --- ocupação: só do texto de descrição do imóvel, que é onde a Caixa a menciona quando a menciona
     descricao = _bloco(
         linhas, simples, "descricao",
