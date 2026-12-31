@@ -153,6 +153,13 @@ def ler_detalhe(html: str) -> dict[str, Any]:
         if v:
             saida[f"valor_praca{n}"] = v.group(1)
 
+    # licitação aberta (concorrência da Caixa): uma data só, "Data da Licitação Aberta - 08/01/2027 - 10h00"
+    if "data_praca1" not in saida:
+        m = re.search(r"data da licitacao aberta\s*-?\s*(\d{1,2}/\d{1,2}/\d{4})(?:\s*-?\s*(\d{1,2})h(\d{2})?)?", todo)
+        if m:
+            hora = f" {int(m.group(2)):02d}:{int(m.group(3) or 0):02d}" if m.group(2) else ""
+            saida["data_praca1"] = m.group(1) + hora
+
     # --- fotos: <img src='/fotos/F<hdnimovel>21.jpg'> (a miniatura repete o "preview": sem duplicar)
     fotos = []
     for m in re.finditer(r"""<img[^>]+src=["']([^"']*/fotos/[^"']+\.jpe?g)["']""", html, re.I):

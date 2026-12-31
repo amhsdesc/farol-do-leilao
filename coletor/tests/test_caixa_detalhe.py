@@ -165,7 +165,7 @@ def test_adaptador_repassa_o_que_ja_foi_lido_sem_buscar_de_novo():
     campos = ler_detalhe(DETALHE)
     # a chave da lista = "lance_minimo|modalidade" como vêm no CSV, para o cache valer
     chave = "689.000,00|2º Leilão SFI"
-    banco = Banco([{"id_externo": IDS_DF[0], "d": {"v": 3, "lido_em": agora, "chave_lista": chave, "campos": campos}}])
+    banco = Banco([{"id_externo": IDS_DF[0], "d": {"v": 4, "lido_em": agora, "chave_lista": chave, "campos": campos}}])
     ad = CaixaCSV(_fonte(), cli, conn=banco)  # com banco, o detalhe liga sozinho
     lotes = {l.id_externo: l for l in ad.coletar()}
     assert normalizar(lotes[IDS_DF[0]]).aceita_fgts is True
@@ -299,3 +299,10 @@ def test_documentos_matricula_e_edital():
     assert d["matricula_url"] == "https://venda-imoveis.caixa.gov.br/editais/matricula/RJ/1444414977613.pdf"
     assert d["edital_url"] == "https://venda-imoveis.caixa.gov.br/editais/EL0123_2026.pdf"
     assert "edital_url" not in ler_detalhe(html.replace("/editais/EL0123_2026.pdf", "/outro/y.pdf"))
+
+
+def test_licitacao_aberta_tem_data():
+    from coletor.adaptadores.caixa_detalhe import ler_detalhe
+    html = ("<html><body><p>Leiloeiro: FULANO DE TAL Data da Licitação Aberta - 08/01/2027 - 10h00 Endereço: Rua X</p></body></html>")
+    assert ler_detalhe(html)["data_praca1"] == "08/01/2027 10:00"
+    assert "data_praca1" not in ler_detalhe("<html><body>Licitação Aberta, sem data</body></html>")
