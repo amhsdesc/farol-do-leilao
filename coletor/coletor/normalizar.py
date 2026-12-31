@@ -93,7 +93,7 @@ def numero(valor: Any) -> Decimal | None:
 
 def dinheiro(valor: Any) -> Decimal | None:
     n = numero(valor)
-    if n is None or n <= 0:
+    if n is None or n < 1:  # R$ 0,01 é preenchimento do site (Superbid), não preço
         return None
     return n.quantize(Decimal("0.01"))
 
@@ -105,7 +105,7 @@ def inteiro(valor: Any) -> int | None:
 
 def area(valor: Any) -> Decimal | None:
     n = numero(valor)
-    if n is None or n <= 0:
+    if n is None or n < 1:  # 0,01 m² é preenchimento da fonte, não área
         return None
     return n.quantize(Decimal("0.01"))
 
@@ -593,6 +593,28 @@ def nome_lugar(texto: Any) -> str | None:
     return " ".join(w.lower() if i and w.lower() in _MINUSCULAS else w for i, w in enumerate(t.split(" ")))
 
 
+# ---------------------------------------------------------------- sanidade
+
+_CIDADE_LIXO = re.compile(r"\d|matr[ií]cula|\bvara\b|registro|\btrt\d?\b|\bkm\b|medi[cç][oõ]es|conforme|objeto|\||\b[aá]rea\b|m²", re.I)
+_LOTE_DE_TESTE = re.compile(r"\b(para|de)\s+teste\b|\bteste\s+(de|do)\s+(sistema|cadastro)\b", re.I)
+
+
+def cidade_plausivel(nome: str | None) -> str | None:
+    """Nome de cidade de verdade: descarta o que a fonte (ou a leitura por IA) pôs no lugar, como trecho de matrícula ou vara."""
+    if not nome or len(nome) < 3 or len(nome) > 45 or _CIDADE_LIXO.search(nome):
+        return None
+    return nome
+
+
+def data_plausivel(d: datetime | None, agora: datetime) -> datetime | None:
+    """Descarta data de leilão fora de época (lote de teste em 2040, ano digitado errado)."""
+    return d if d and 2015 <= d.year <= agora.year + 3 else None
+
+
+def lote_de_teste(titulo: Any) -> bool:
+    return bool(_LOTE_DE_TESTE.search(str(titulo or "")))
+
+
 # ---------------------------------------------------------------- lote
 
 def _comitente_do_lote(informado: Any, textos: tuple, padroes: dict[str, Any]) -> str:
@@ -626,7 +648,9 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         v = getattr(bruto, nome)
         return v if v not in (None, "", []) else padroes.get(nome)
 
-    d1, d2 = data_hora(campo("data_praca1")), data_hora(campo("data_praca2"))
+    d1, d2 = data_plausivel(data_hora(campo("data_praca1")), agora), data_plausivel(data_hora(campo("data_praca2")), agora)
+    if d1 and d2 and d2 < d1:  # a 2ª praça nunca vem antes da 1ª: uma das datas veio errada, fica a 1ª
+        d2 = None
     v1, v2 = dinheiro(campo("valor_praca1")), dinheiro(campo("valor_praca2"))
     lance = dinheiro(campo("lance_minimo"))
     praca = inteiro(campo("praca_atual"))
@@ -649,7 +673,7 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         except (TypeError, ValueError):
             lat = lon = None
 
-    cidade_lote, uf_lote = nome_lugar(campo("cidade")), uf(campo("uf"))
+    cidade_lote, uf_lote = cidade_plausivel(nome_lugar(campo("cidade"))), uf(campo("uf"))
     if not cidade_lote:
         # a fonte não separou a cidade, mas o título diz "Cidade/UF": vale o que o título diz (inclusive a UF,
         # que nas fontes lidas por IA às vezes vem do padrão da fonte e erra: lote de RS marcado como RJ)
@@ -664,6 +688,10 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
     )
     bairro_lote = nome_lugar(bairro_lote)
     cidade_lote, bairro_lote = cidade_e_bairro_do_df(cidade_lote, bairro_lote, uf_lote)
+    a_priv = area(campo("area_privativa")) or extra.get("area_privativa")
+    a_total = area(campo("area_total")) or extra.get("area_total")
+    if a_priv and a_total and a_total < a_priv / 10:  # 0,64 m² de "total" para 108 m² privativos: leitura errada
+        a_total = None
     return Lote(
         id_externo=str(bruto.id_externo).strip(),
         url=limpar(bruto.url),
@@ -679,8 +707,8 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         endereco_normalizado=endereco_normalizado(endereco),
         lat=lat,
         lon=lon,
-        area_privativa=area(campo("area_privativa")) or extra.get("area_privativa"),
-        area_total=area(campo("area_total")) or extra.get("area_total"),
+        area_privativa=a_priv,
+        area_total=a_total,
         area_terreno=area(campo("area_terreno")) or extra.get("area_terreno"),
         quartos=inteiro(campo("quartos")) or extra.get("quartos"),
         vagas=inteiro(campo("vagas")) or extra.get("vagas"),
