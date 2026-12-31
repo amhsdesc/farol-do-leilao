@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .localidade import extrair_local
+from .localidade import cidade_uf_do_texto, extrair_local
 from .modelos import Lote, LoteBruto
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -650,6 +650,14 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
             lat = lon = None
 
     cidade_lote, uf_lote = nome_lugar(campo("cidade")), uf(campo("uf"))
+    if not cidade_lote:
+        # a fonte não separou a cidade, mas o título diz "Cidade/UF": vale o que o título diz (inclusive a UF,
+        # que nas fontes lidas por IA às vezes vem do padrão da fonte e erra: lote de RS marcado como RJ)
+        cidade_texto, uf_texto = cidade_uf_do_texto(limpar(bruto.titulo), limpar(bruto.descricao))
+        if cidade_texto:
+            cidade_lote, uf_lote = nome_lugar(cidade_texto), uf_texto
+        elif uf_texto and not uf_lote:
+            uf_lote = uf_texto
     # bairro e rua que a fonte não separa em campo próprio, mas escreve no título, no endereço ou na descrição
     bairro_lote, endereco = extrair_local(
         limpar(bruto.titulo), limpar(bruto.descricao), limpar(campo("endereco")), nome_lugar(campo("bairro")), cidade_lote, uf_lote

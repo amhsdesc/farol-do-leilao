@@ -242,3 +242,42 @@ def extrair_local(titulo: str | None, descricao: str | None, endereco: str | Non
         if achado:
             novo_end = achado
     return novo_bairro, novo_end
+
+
+_UFS = {
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR",
+    "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+}
+# palavras que abrem o título ("Terreno Palmeira das Missões/RS") e não fazem parte do nome da cidade
+_ABRE_TITULO = {
+    "terreno", "casa", "apartamento", "apto", "lote", "lotes", "imovel", "sala", "loja", "galpao", "sitio", "fazenda", "chacara",
+    "predio", "area", "gleba", "rua", "avenida", "av", "estrada", "rodovia", "praca", "sobrado", "conjunto", "edificio", "cobertura",
+    "flat", "kitnet", "vaga", "box", "garagem", "barracao", "armazem", "salao", "comercial", "residencial", "rural", "urbano",
+}
+_CIDADE_UF = re.compile(
+    r"([A-ZÀ-Ý][\wÀ-ÿ'’.\-]*(?:\s+(?:d[aeo]s?|e|[A-ZÀ-Ý][\wÀ-ÿ'’.\-]*)){0,4})\s*/\s*([A-Z]{2})\b(?![\w/])"
+)
+
+
+def cidade_uf_do_texto(titulo: str | None, descricao: str | None = None) -> tuple[str | None, str | None]:
+    """Cidade e UF escritas como "Rio Branco/AC" no título (ou, se não houver, na descrição).
+
+    Devolve (cidade, uf). Se o nome antes da barra não localiza nada ("Centro/RJ"), devolve só a UF.
+    Usa o primeiro "Nome/UF" do texto que tenha UF válida."""
+    for texto in (titulo, descricao):
+        if not texto:
+            continue
+        for m in _CIDADE_UF.finditer(_sem_html(texto)):
+            uf = m.group(2)
+            if uf not in _UFS:
+                continue
+            palavras = m.group(1).split()
+            while len(palavras) > 1 and sem_acento(palavras[0]).lower().strip(".") in _ABRE_TITULO:
+                palavras = palavras[1:]
+            nome = " ".join(palavras).strip(" -.,;:")
+            baixo = sem_acento(nome).lower()
+            if (len(nome) < 3 or len(nome) > 40 or re.search(r"\d", nome) or baixo in GENERICOS
+                    or baixo in _ABRE_TITULO or nome.upper() == nome and len(nome) <= 3):
+                return None, uf
+            return nome, uf
+    return None, None
