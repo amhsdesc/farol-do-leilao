@@ -75,3 +75,30 @@ def test_santander_com_numero_sem_virgula_vira_endereco():
 def test_numero_com_ponto_de_milhar_e_rua_com_aspas():
     assert endereco_do_texto(None, "imóvel na Rua José Luiz, nº 1.200, Montenegro/RS") == "Rua José Luiz, 1200"
     assert endereco_do_texto(None, "situado na Rua “1” do loteamento") is None
+
+
+def test_cidade_uf_do_texto():
+    from coletor.localidade import cidade_uf_do_texto as f
+    assert f("LOTE 013 - LOTE - Parte posterior da Praça José Lins do Rego, Timbaúba/PE, Área de 4.180,00m²") == ("Timbaúba", "PE")
+    assert f("LOTE 072 - SALA COMERCIAL - Sala nº 409, Edifício Royalton Center, Avenida Prudente de Morais, nº 287, Santo Antônio, Belo Horizonte/MG, com área") == ("Belo Horizonte", "MG")
+    assert f("LOTE 137 - TERRENO - Trevo, Cachoeiro de Itapemirim/ES, Área de 17.455,00m²") == ("Cachoeiro de Itapemirim", "ES")
+    assert f("LOTE 084 - TERRENO COM BENFEITORIAS - Rua Dr. Augusto Dupart, 374, Rio Grande/RS, Área") == ("Rio Grande", "RS")
+    assert f("Terreno Palmeira das Missões/RS") == ("Palmeira das Missões", "RS")
+    assert f("Laje corporativa de 800 m² na Rua São Bento, 8, Sala 901, Centro/RJ – VENDA DIRETA") == (None, "RJ")
+    assert f("Casa em Centro Novo do Maranhão/MA") == ("Centro Novo do Maranhão", "MA")
+    assert f("Imóvel com 100 m²/ano, pague em 30 vezes") == (None, None)
+    assert f("Apartamento sem cidade") == (None, None)
+    assert f(None, "Lote em Sorocaba/SP") == ("Sorocaba", "SP")
+
+
+def test_normalizar_usa_cidade_e_uf_do_titulo():
+    from coletor.modelos import LoteBruto
+    from coletor.normalizar import normalizar
+    b = LoteBruto(id_externo="1", titulo="LOTE ÚNICO - Terreno de 719,60 m², Rua Santa Rosa, S/n — Vista Alegre, Palmeira das Missões/RS. Venda Direta.")
+    n = normalizar(b, {"uf": "RJ"})  # RJ é o padrão da fonte no YAML; o título diz RS
+    assert (n.cidade, n.uf) == ("Palmeira das Missões", "RS")
+    b2 = LoteBruto(id_externo="2", titulo="LOTE 013 - LOTE - Praça José Lins do Rego, Timbaúba/PE, Área de 4.180,00m²")
+    n2 = normalizar(b2, {})
+    assert (n2.cidade, n2.uf) == ("Timbaúba", "PE")
+    b3 = LoteBruto(id_externo="3", titulo="Casa em Sorocaba/SP", cidade="Campinas", uf="SP")
+    assert normalizar(b3, {}).cidade == "Campinas"  # a cidade que a fonte deu não é trocada

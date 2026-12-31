@@ -311,12 +311,12 @@ def cmd_geocodificar(a):
 
 
 def cmd_extrair_local(a):
-    """Preenche bairro e rua dos imóveis já gravados a partir do título/descrição do lote (ensaio por padrão)."""
+    """Preenche cidade/UF, bairro e rua dos imóveis já gravados a partir do título/descrição do lote (ensaio por padrão)."""
     from collections import Counter
 
-    from .localidade import extrair_local
+    from .localidade import cidade_uf_do_texto, extrair_local
     from .normalizar import limpar, nome_lugar
-    ganho_b, ganho_e, amostra = Counter(), Counter(), []
+    ganho_b, ganho_e, ganho_c, amostra = Counter(), Counter(), Counter(), []
     mudancas: list[tuple] = []
     with conectar() as conn:
         with conn.cursor() as cur:
@@ -324,33 +324,48 @@ def cmd_extrair_local(a):
                 """select i.id, i.bairro, i.endereco, i.cidade, i.uf, l.fonte_id, l.titulo, l.descricao
                    from imovel i
                    join lateral (select l.* from lote l where l.imovel_id = i.id and l.status in ('ativo','suspenso') order by l.id limit 1) l on true
-                   where i.bairro is null or i.endereco is null or length(i.endereco) > 100
+                   where i.bairro is null or i.endereco is null or length(i.endereco) > 100 or i.cidade is null or i.uf is null
                    order by i.id"""
             )
             linhas = cur.fetchall()
         for r in linhas:
-            bairro, endereco = extrair_local(limpar(r["titulo"]), limpar(r["descricao"]), r["endereco"], r["bairro"], r["cidade"], r["uf"])
+            cidade, uf = r["cidade"], r["uf"]
+            if not cidade:  # mesma regra do coletor: o "Cidade/UF" do título vale, inclusive sobre uma UF errada
+                cid_t, uf_t = cidade_uf_do_texto(limpar(r["titulo"]), limpar(r["descricao"]))
+                if cid_t:
+                    cidade, uf = nome_lugar(cid_t), uf_t
+                elif uf_t and not uf:
+                    uf = uf_t
+            bairro, endereco = extrair_local(limpar(r["titulo"]), limpar(r["descricao"]), r["endereco"], r["bairro"], cidade, uf)
             bairro = nome_lugar(bairro)
-            if bairro == r["bairro"] and endereco == r["endereco"]:
+            if bairro == r["bairro"] and endereco == r["endereco"] and cidade == r["cidade"] and uf == r["uf"]:
                 continue
             if bairro != r["bairro"]:
                 ganho_b[r["fonte_id"]] += 1
             if endereco != r["endereco"]:
                 ganho_e[r["fonte_id"]] += 1
-            mudancas.append((bairro, endereco, r["id"]))
+            if cidade != r["cidade"] or uf != r["uf"]:
+                ganho_c[r["fonte_id"]] += 1
+            # id, cidade, uf, bairro, endereço, e se o lugar mudou (ponto no mapa errado: refazer o geocode)
+            mudancas.append((cidade, uf, bairro, endereco, cidade != r["cidade"] or uf != r["uf"], r["id"]))
             if len(amostra) < 25 and (len(mudancas) % 40 == 1):
-                amostra.append((r["fonte_id"], r["cidade"], bairro, endereco))
-        print(f"{len(linhas)} imóveis com bairro ou rua faltando; {len(mudancas)} seriam completados.")
-        for fonte in sorted(set(ganho_b) | set(ganho_e), key=lambda f: -(ganho_b[f] + ganho_e[f])):
-            print(f"  {fonte}: bairro +{ganho_b[fonte]} | rua +{ganho_e[fonte]}")
-        for f, c, b, e in amostra:
-            print(f"   ex. [{f}] {c}: bairro={b!r} rua={e!r}")
+                amostra.append((r["fonte_id"], cidade, uf, bairro, endereco))
+        print(f"{len(linhas)} imóveis com cidade, UF, bairro ou rua faltando; {len(mudancas)} seriam completados.")
+        for fonte in sorted(set(ganho_b) | set(ganho_e) | set(ganho_c), key=lambda f: -(ganho_b[f] + ganho_e[f] + ganho_c[f])):
+            print(f"  {fonte}: cidade/UF +{ganho_c[fonte]} | bairro +{ganho_b[fonte]} | rua +{ganho_e[fonte]}")
+        for f, c, u, b, e in amostra:
+            print(f"   ex. [{f}] {c}/{u}: bairro={b!r} rua={e!r}")
         if not a.aplicar:
             print("Ensaio: nada foi gravado. Rode com --aplicar para gravar.")
             return
         with conn.cursor() as cur:
             for k in range(0, len(mudancas), 1000):
-                cur.executemany("update imovel set bairro = %s, endereco = %s, atualizado_em = now() where id = %s", mudancas[k:k + 1000])
+                cur.executemany(
+                    """update imovel set cidade = %s, uf = %s, bairro = %s, endereco = %s, atualizado_em = now(),
+                              geom = case when %s then null else geom end, geo_precisao = case when %s then null else geo_precisao end
+                       where id = %s""",
+                    [(c, u, b, e, mud, mud, i) for c, u, b, e, mud, i in mudancas[k:k + 1000]],
+                )
                 conn.commit()
         print("Gravado. Rode `python -m coletor geocodificar` para pôr esses imóveis no bairro/rua e `python -m coletor atualizar-busca`.")
 
