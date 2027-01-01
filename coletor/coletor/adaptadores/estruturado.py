@@ -208,7 +208,7 @@ def ler_com_motivo(html: str, texto: str = "", url: str = "") -> tuple[dict | ob
         return ler_sfrazao(html, url)
     if not lote and "__NUXT_DATA__" in html and "dadosLotes-" in html:
         return ler_leiloesjudiciais(html, url)
-    if not lote and re.search(r"/sale/detail|/lotes/\d+", url or "") and "cdn-biasi" in html and "Informações sobre o Lote" in html:
+    if not lote and re.search(r"/sale/detail|/lotes/\d+", url or "") and ("cdn-biasi" in html or "cdn.biasileiloes.com" in html) and "Informações sobre o Lote" in html:
         return ler_biasi(html, url)
     if not lote and re.search(r"/item/\d+/detalhes", url or "") and "Voltar a Lista" in html:
         return ler_itemleilao(html, url)

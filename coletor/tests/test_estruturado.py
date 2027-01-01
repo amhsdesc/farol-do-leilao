@@ -1,5 +1,6 @@
 """Leitura sem IA do JSON embutido (`var lote = {...}`) da família Leilão PRO."""
 import json
+import re
 from decimal import Decimal
 
 from coletor.adaptadores import Automatico
@@ -417,3 +418,14 @@ def test_leiloesjudiciais_nuxt_imovel_e_nao_imovel():
     # vacas: o site tem de tudo; categoria 'Animais' é descartada sem IA
     animais = (FIX / "leiloesjudiciais_animais.html").read_text(encoding="utf-8")
     assert estruturado.ler_com_motivo(animais, "", "https://www.leiloesjudiciaismg.com.br/lote/100414/220351")[0] is estruturado.NAO_IMOVEL
+
+
+def test_biasi_reconhece_o_novo_endereco_das_imagens():
+    """Em dez/2026 as fotos passaram de cdn-biasi para cdn.biasileiloes.com.br e o leitor deixou de ser acionado."""
+    from pathlib import Path
+    from coletor.adaptadores.estruturado import ler_com_motivo
+    html = (Path(__file__).parent / "fixtures" / "biasi_lote62735.html").read_text(encoding="utf-8")
+    novo = re.sub(r"https?://[^\"' ]*cdn-biasi[^/\"' ]*", "https://cdn.biasileiloes.com.br", html)
+    assert "cdn-biasi" not in novo and "cdn.biasileiloes.com" in novo
+    r, motivo = ler_com_motivo(novo, "", "https://www.biasileiloes.com.br/lotes/62735/casa")
+    assert r and r["uf"] == "BA" and r["fotos"], motivo
