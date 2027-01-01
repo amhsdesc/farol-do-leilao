@@ -429,3 +429,14 @@ def test_biasi_reconhece_o_novo_endereco_das_imagens():
     assert "cdn-biasi" not in novo and "cdn.biasileiloes.com" in novo
     r, motivo = ler_com_motivo(novo, "", "https://www.biasileiloes.com.br/lotes/62735/casa")
     assert r and r["uf"] == "BA" and r["fotos"], motivo
+
+
+def test_biasi_pagina_de_janeiro_de_2027():
+    from pathlib import Path
+    from coletor.adaptadores.estruturado import ler_com_motivo
+    html = (Path(__file__).parent / "fixtures" / "biasi_lote64395.html").read_text(encoding="utf-8")
+    r, motivo = ler_com_motivo(html, "", "https://www.biasileiloes.com.br/lotes/64395/casa-no-parque-das-laranjeiras-goiania-go")
+    assert r, motivo
+    assert (r["uf"], r["cidade"], r["valor_praca1"], r["valor_praca2"]) == ("GO", "Goiânia", 405090.0, 344908.12)
+    assert r["data_praca1"] == "2027-01-14T14:00" and r["data_praca2"] == "2027-01-21T14:00"
+    assert r["status"] == "aberto" and r["ocupacao"] == "ocupado" and r["id_externo"] == "64395"
