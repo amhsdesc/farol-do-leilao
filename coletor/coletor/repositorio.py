@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass, field
 from decimal import Decimal
 from datetime import datetime
@@ -16,6 +17,8 @@ from . import dedup
 from .modelos import Lote
 
 LOTE_VISTOS = 200  # quantos lotes "sem mudança" juntar antes de gravar o "visto agora"
+VALIDADE_LOTES_SEGUNDOS = 300  # os lotes da fonte lidos de uma vez valem por isto; depois são lidos de novo
+SQL_LOTE = "select id_externo, id, hash_conteudo, status, imovel_id, lance_minimo, data_praca1, data_praca2, dados from lote"
 CAMPOS_LOTE = [
     "url", "titulo", "descricao", "modalidade", "status", "valor_avaliacao", "lance_minimo",
     "praca_atual", "data_praca1", "valor_praca1", "data_praca2", "valor_praca2", "ocupacao",
@@ -95,6 +98,23 @@ class Repositorio:
     def __init__(self, conn: psycopg.Connection):
         self.conn = conn
         self._vistos_pendentes: list[int] = []
+        self._lotes: dict[tuple[str, str], dict] = {}
+        self._lidos_em: dict[str, float] = {}
+
+    def _lote_gravado(self, cur, fonte_id: str, id_externo: str) -> dict | None:
+        """O que já está no banco sobre o lote. Lê a fonte inteira de uma vez (uma consulta por lote custava horas
+        numa rodada grande). Cada lote é usado uma vez: o que não está na memória é consultado no banco."""
+        agora = time.monotonic()
+        if agora - self._lidos_em.get(fonte_id, float("-inf")) > VALIDADE_LOTES_SEGUNDOS:
+            cur.execute(f"{SQL_LOTE} where fonte_id = %s", (fonte_id,))
+            self._lotes = {k: v for k, v in self._lotes.items() if k[0] != fonte_id}
+            self._lotes.update({(fonte_id, r["id_externo"]): r for r in cur.fetchall()})
+            self._lidos_em[fonte_id] = agora
+        achado = self._lotes.pop((fonte_id, id_externo), None)
+        if achado is None:
+            cur.execute(f"{SQL_LOTE} where fonte_id = %s and id_externo = %s", (fonte_id, id_externo))
+            achado = cur.fetchone()
+        return achado
 
     # ------------------------------------------------------------ fontes
 
@@ -311,12 +331,7 @@ class Repositorio:
         h = hash_lote(lote)
         snap = snapshot(lote)
         with self.conn.cursor() as cur:
-            cur.execute(
-                """select id, hash_conteudo, status, imovel_id, lance_minimo, data_praca1, data_praca2, dados
-                   from lote where fonte_id = %s and id_externo = %s""",
-                (fonte_id, lote.id_externo),
-            )
-            atual = cur.fetchone()
+            atual = self._lote_gravado(cur, fonte_id, lote.id_externo)
             if (
                 atual is not None and atual["status"] != "removido" and atual["imovel_id"] is not None
                 and atual["hash_conteudo"] == h and atual["dados"] == lote.dados
