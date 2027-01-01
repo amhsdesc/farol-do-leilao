@@ -38,6 +38,9 @@ class _Cur:
     def fetchone(self):
         return self.linha
 
+    def fetchall(self):  # a leitura dos lotes da fonte de uma vez
+        return [self.linha]
+
 
 class _Conn:
     def __init__(self, linha):
@@ -51,7 +54,7 @@ class _Conn:
 
 
 def _existente(l: Lote, **kw):
-    r = {"id": 7, "hash_conteudo": hash_lote(l), "status": "ativo", "imovel_id": 3, "lance_minimo": None,
+    r = {"id_externo": l.id_externo, "id": 7, "hash_conteudo": hash_lote(l), "status": "ativo", "imovel_id": 3, "lance_minimo": None,
          "data_praca1": None, "data_praca2": None, "dados": dict(l.dados)}
     r.update(kw)
     return r
