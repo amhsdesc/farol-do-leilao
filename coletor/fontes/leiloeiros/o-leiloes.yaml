@@ -10,5 +10,6 @@ inicio:
 max_paginas_lista: 10
 max_lotes: 200
 navegador: false
-# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
-coleta: local
+# Bloqueava os servidores do GitHub (11/12/2026); em 01/01/2027 voltou a responder. O GitHub coleta e, se ficar 12 h
+# sem coleta boa, scripts/coletar-caixa.ps1 coleta pela máquina local (`coleta: reserva`).
+coleta: reserva

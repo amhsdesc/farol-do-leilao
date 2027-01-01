@@ -66,11 +66,30 @@ def cmd_atualizar_busca(_):
     print("Busca atualizada.")
 
 
+HORAS_RESERVA = 12  # o GitHub roda a cada 8 h
+
+
+def sem_coleta_recente(conn, fontes: list[dict], horas: int = HORAS_RESERVA) -> list[dict]:
+    """Fontes sem execução `ok` com pelo menos um lote nas últimas horas (bloqueio, site fora, leitura vazia)."""
+    with conn.cursor() as cur:
+        cur.execute("""select distinct fonte_id from execucao_coleta
+                       where status = 'ok' and lotes_lidos > 0 and iniciada_em > now() - make_interval(hours => %s)
+                         and fonte_id = any(%s)""", (horas, [f["id"] for f in fontes]))
+        boas = {r["fonte_id"] if isinstance(r, dict) else r[0] for r in cur.fetchall()}
+    return [f for f in fontes if f["id"] not in boas]
+
+
 def cmd_coletar(a):
     fontes = registro.carregar()
     if a.locais:
         # fontes que bloqueiam os servidores do GitHub: ficam com `coleta: local` no YAML e rodam na máquina local
         alvo = [f for f in fontes.values() if f.get("ativa") and f.get("coleta") == "local"]
+        # `coleta: reserva`: o GitHub coleta; aqui só entra a que não teve coleta boa por lá nas últimas horas
+        reservas = [f for f in fontes.values() if f.get("ativa") and f.get("coleta") == "reserva"]
+        if reservas:
+            with conectar() as conn:
+                migrar(conn)
+                alvo += sem_coleta_recente(conn, reservas)
     elif a.todas:
         # `coleta: manual` (planilha baixada à mão) só roda quando alguém informa o arquivo, por id
         alvo = [f for f in fontes.values() if f.get("ativa") and f.get("coleta") != "manual"]
