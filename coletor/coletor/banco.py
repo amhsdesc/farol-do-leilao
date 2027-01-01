@@ -21,6 +21,8 @@ def conectar(url: str | None = None) -> psycopg.Connection:
 def migrar(conn: psycopg.Connection, pasta: Path = PASTA_MIGRACOES) -> list[str]:
     """Aplica, em ordem, os .sql ainda não aplicados. Devolve os nomes aplicados agora."""
     with conn.cursor() as cur:
+        # coletas em paralelo chamam migrar ao mesmo tempo: uma espera a outra (a trava cai no commit)
+        cur.execute("select pg_advisory_xact_lock(hashtext('farol:migrar'))")
         cur.execute("create table if not exists migracao (nome text primary key, aplicada_em timestamptz not null default now())")
         cur.execute("select nome from migracao")
         feitas = {r["nome"] for r in cur.fetchall()}

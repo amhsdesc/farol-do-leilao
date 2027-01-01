@@ -245,6 +245,13 @@ class CaixaCSV(Adaptador):
             if p is not None:
                 fila.append((p, lote))
         fila.sort(key=lambda x: x[0])  # estável: novos primeiro, depois mudados, depois vencidos
+        # rodada principal curta: CAIXA_DETALHE_PRIORIDADE_MAX=1 lê só novos e alterados; as releituras de fichas
+        # antigas (prioridade 2) ficam para a passada própria (scripts/releitura-caixa.ps1)
+        teto = os.getenv("CAIXA_DETALHE_PRIORIDADE_MAX")
+        adiadas = 0
+        if teto:
+            adiadas = sum(1 for p, _ in fila if p > int(teto))
+            fila = [x for x in fila if x[0] <= int(teto)]
 
         max_n = int(self.fonte.get("detalhe_max_por_rodada") or os.getenv("CAIXA_DETALHE_MAX") or 200)
         max_s = float(self.fonte.get("detalhe_max_segundos") or os.getenv("CAIXA_DETALHE_SEGUNDOS") or 420)
@@ -283,7 +290,10 @@ class CaixaCSV(Adaptador):
             if c:
                 self._aplicar(lote, c)
         pendentes = max(0, len(fila) - lidos - falhas)
-        self.avisos.append(f"detalhe da Caixa: {lidos} lidos, {falhas} falhas, {pendentes} ainda na fila")
+        aviso = f"detalhe da Caixa: {lidos} lidos, {falhas} falhas, {pendentes} ainda na fila"
+        if adiadas:
+            aviso += f", {adiadas} releituras deixadas para a passada própria"
+        self.avisos.append(aviso)
 
     # ------------------------------------------------------------ fotos por endereço
 

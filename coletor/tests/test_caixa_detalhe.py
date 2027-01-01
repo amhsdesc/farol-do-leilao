@@ -306,3 +306,20 @@ def test_licitacao_aberta_tem_data():
     html = ("<html><body><p>Leiloeiro: FULANO DE TAL Data da Licitação Aberta - 08/01/2027 - 10h00 Endereço: Rua X</p></body></html>")
     assert ler_detalhe(html)["data_praca1"] == "08/01/2027 10:00"
     assert "data_praca1" not in ler_detalhe("<html><body>Licitação Aberta, sem data</body></html>")
+
+
+def test_rodada_principal_deixa_releituras_para_a_passada_propria(monkeypatch):
+    monkeypatch.setenv("CAIXA_DETALHE_PRIORIDADE_MAX", "1")
+    pedidos: list[str] = []
+    cli = _cliente({_detalhe_de(i): DETALHE for i in IDS_DF}, pedidos)
+    velho = (datetime.now(timezone.utc) - timedelta(days=45)).isoformat(timespec="seconds")
+    campos = ler_detalhe(DETALHE)
+    banco = Banco([
+        {"id_externo": IDS_DF[0], "d": {"v": 4, "lido_em": velho, "chave_lista": "689.000,00|2º Leilão SFI", "campos": campos}},
+        {"id_externo": IDS_DF[1], "d": {"v": 4, "lido_em": velho, "chave_lista": "preço antigo|x", "campos": campos}},
+    ])
+    ad = CaixaCSV(_fonte(), cli, conn=banco)
+    lotes = {l.id_externo: l for l in ad.coletar()}
+    assert sorted(pedidos) == sorted([_detalhe_de(IDS_DF[1]), _detalhe_de(IDS_DF[2])])  # mudou e novo
+    assert "caixa_detalhe" in lotes[IDS_DF[0]].dados  # o que já se sabia continua sendo repassado
+    assert any("1 releituras deixadas" in av for av in ad.avisos)

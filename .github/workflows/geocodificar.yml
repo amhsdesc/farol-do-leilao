@@ -1,0 +1,35 @@
+# Põe no mapa os imóveis novos depois de cada coleta e atualiza a busca de novo. Sem IA.
+name: Geocodificar
+
+on:
+  workflow_run:
+    workflows: ["Coleta"]
+    types: [completed]
+  workflow_dispatch: {}
+
+concurrency:
+  group: geocodificacao # o mesmo do "Geocodificar - carga": nunca dois ao mesmo tempo no Nominatim
+  cancel-in-progress: false
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  CONTATO_EMAIL: ${{ vars.CONTATO_EMAIL || 'contato.faroldoleilao@gmail.com' }}
+
+jobs:
+  geocodificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: coletor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[navegador,listas]"
+      - run: python -m coletor geocodificar --max-segundos 4200
+      - run: python -m coletor classificar
+      - name: Atualizar a busca do site
+        if: always()
+        run: python -m coletor atualizar-busca
