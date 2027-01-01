@@ -86,6 +86,7 @@ def test_zuk_post_html(cliente_para):
     assert n.id_externo == "37613-234884" and n.tipo == "terreno" and n.uf == "MG" and n.cidade == "Itabirinha"
     assert n.lance_minimo == Decimal("112000.00") and n.data_praca1.day == 9 and n.data_praca1.hour == 11
     assert "Sicoob" in (n.comitente or "")
+    assert n.bairro == "Moreira Sales"
 
 
 def test_json_api_pagina_por_offset_e_le_de_dentro_do_navegador(cliente_para):
