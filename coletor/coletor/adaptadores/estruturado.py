@@ -200,6 +200,8 @@ def ler_com_motivo(html: str, texto: str = "", url: str = "") -> tuple[dict | ob
         return ler_frazao(html, url)
     if not lote and "/evento/anuncio/" in (url or "") and "Comitente" in html:
         return ler_leilaovip(html, url)
+    if not lote and "cdn.grupolance.com.br" in html and "product-instance" in html:
+        return ler_grupolance(html, url)
     if not lote and "v2-seo-snapshot" in html:
         return ler_leilotech(html, url)
     if not lote and "Mais detalhes do lote" in html and "/lote/lote-" in (url or ""):
@@ -1066,6 +1068,95 @@ def ler_biasi(html: str, url: str = "") -> tuple[dict | object | None, str]:
         campos["id_externo"] = mid.group(1) or mid.group(2)
     if imgs:
         campos["fotos"] = list(dict.fromkeys(imgs))[:20]
+    return {k: v for k, v in campos.items() if v not in (None, "")}, ""
+
+
+# ---------------------------------------------------------------------------------------------
+# Grupo Lance: título no h1, um bloco ".product-instance" por praça (data de encerramento e valor inicial), avaliação e
+# processo em ".product-detail". Autor, réu e a descrição não são lidos (podem ter nomes de pessoas).
+
+def ler_grupolance(html: str, url: str = "") -> tuple[dict | object | None, str]:
+    s = BeautifulSoup(html, "lxml")
+    h1 = s.find("h1")
+    coluna = h1.find_parent("div", class_="col-md-4") if h1 else None
+    if coluna is None:
+        return None, "sem título"
+    titulo = _txt(h1.get_text(" ", strip=True))
+    sinal = simplificar(titulo)
+    if _NAO_IMOVEL.search(sinal):
+        return NAO_IMOVEL, "título não é imóvel"
+    if not _IMOVEL.search(sinal):
+        return None, f"sem sinal claro de imóvel no título: {titulo[:60]!r}"
+
+    situacao = coluna.select_one(".card-status")
+    classes = set(situacao.get("class") or []) if situacao else set()
+    if not classes & {"open", "waiting"}:
+        return None, f"status do lote: {situacao.get_text(strip=True) if situacao else ''!r}"
+
+    def detalhe(rotulo: str) -> str:
+        for d in coluna.select(".product-detail"):
+            texto = _txt(d.get_text(" ", strip=True))
+            if texto.startswith(rotulo):
+                return texto[len(rotulo):].strip()
+        return ""
+
+    def valor(texto: str) -> float | None:
+        m = _REAIS.search(texto or "")
+        return _num(m.group(1)) if m else None
+
+    pracas: dict[int, tuple[float, str, bool]] = {}
+    for bloco in coluna.select(".product-instance"):
+        texto = _txt(bloco.get_text(" ", strip=True))
+        m = re.search(r"Encerramento (?:([12])ª praça|do leilão)\s*(\d{2})/(\d{2})/(\d{4}) às (\d{2}):(\d{2})", texto, re.I)
+        v = valor(texto[m.end():]) if m else None
+        if m and v:
+            n = int(m.group(1) or 1)
+            data = f"{m.group(4)}-{m.group(3)}-{m.group(2)}T{m.group(5)}:{m.group(6)}"
+            pracas[n] = (v, data, "active" in bloco.get("class", []))
+    if 1 not in pracas:
+        return None, "sem valor e data de praça"
+
+    local = next((h for h in s.find_all("h2") if h.get_text(strip=True) == "Localização"), None)
+    local = local.find_next_sibling("div") if local else None
+    endereco = _txt(local.get_text(" ", strip=True)) if local else ""
+    m = re.search(r",\s*([^,/]+?)\s*/\s*([A-Z]{2})\s*$", titulo)
+    cidade, uf = (m.group(1), m.group(2)) if m else _cidade_uf_texto(titulo)
+    if not (cidade and uf):
+        partes = [p.strip() for p in endereco.split(",")]
+        if len(partes) >= 2 and re.fullmatch(r"[A-Z]{2}", partes[-1]):
+            cidade, uf = partes[-2], partes[-1]
+    if not (cidade and uf):
+        return None, f"sem cidade/UF no título: {titulo[:60]!r}"
+
+    campos: dict[str, Any] = {
+        "titulo": titulo, "status": "aberto", "cidade": cidade, "uf": uf, "endereco": endereco or None,
+        "valor_avaliacao": valor(detalhe("Valor de avaliação")),
+        "valor_praca1": pracas[1][0], "data_praca1": pracas[1][1],
+        "lance_minimo": next((p[0] for p in pracas.values() if p[2]), None),
+        "dados": {"extraido_por": "html_grupolance"},
+    }
+    if 2 in pracas:
+        campos["valor_praca2"], campos["data_praca2"] = pracas[2][0], pracas[2][1]
+    tipo = coluna.select_one(".product-card-type")
+    if tipo:
+        campos["modalidade"] = _txt(tipo.get_text(" ", strip=True)).lower()
+    processo = re.search(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}", detalhe("Processo"))
+    if processo:
+        campos["processo"] = processo.group(0)
+    for icone, campo in (("total-area", "area_total"), ("useful-area", "area_privativa")):
+        i = coluna.select_one(f"i.{icone}")
+        m = re.match(r"([\d.]+(?:,\d+)?)\s*m", i.find_next_sibling("span").get_text(strip=True)) if i and i.find_next_sibling("span") else None
+        if m:
+            campos[campo] = m.group(1).replace(".", "").replace(",", ".")
+    def absoluto(link: str) -> str:
+        return "https:" + link if link.startswith("//") else link
+
+    edital = next((a.get("href") for a in s.select(".documents a") if a.get_text(strip=True) == "Edital"), None)
+    if edital and edital != "#":
+        campos["edital_url"] = absoluto(edital)
+    fotos = [absoluto(a.get("href")) for a in s.select(".product-gallery a.rsImg") if a.get("href")]
+    if fotos:
+        campos["fotos"] = list(dict.fromkeys(fotos))[:20]
     return {k: v for k, v in campos.items() if v not in (None, "")}, ""
 
 
