@@ -1,0 +1,16 @@
+# Confere os scripts de coleta do Windows sempre que um deles muda. Não acessa banco nem sites.
+name: Testar scripts
+
+on:
+  push:
+    paths: ["scripts/**.ps1", ".github/workflows/testar-scripts.yml"]
+  workflow_dispatch: {}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: .\scripts\testar-scripts.ps1

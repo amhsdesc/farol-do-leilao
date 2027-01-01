@@ -83,6 +83,7 @@ jobs:
         working-directory: coletor
     steps:
       - uses: actions/checkout@v4
+      - run: pip install "psycopg[binary]"
       - id: grupos
         run: |
           python3 <<'PY'
@@ -119,7 +120,25 @@ jobs:
           caixa = grupos_de([i for i, _ in fontes_em("fontes/caixa")], 1)
           outras = fontes_em("fontes/leiloeiros") + fontes_em("fontes/bancos")
           estruturadas = grupos_de([i for i, t in outras if t != "automatico"], 1)
-          ia = grupos_de([i for i, t in outras if t == "automatico"], 5)
+          # grupos de IA com duração parecida (pela mediana das últimas execuções); sem o banco, divide em ordem alfabética
+          ids_ia = [i for i, t in outras if t == "automatico"]
+          try:
+              import importlib.util
+              import psycopg
+              spec = importlib.util.spec_from_file_location("grupos", "coletor/grupos.py")
+              mod = importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(mod)
+              with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=20) as conn:
+                  linhas = conn.execute(
+                      "select fonte_id, percentile_cont(0.5) within group (order by extract(epoch from finalizada_em - iniciada_em)) "
+                      "from execucao_coleta where finalizada_em is not null and iniciada_em > now() - interval '5 days' "
+                      "group by fonte_id").fetchall()
+              duracoes = {str(f): float(s) for f, s in linhas}
+              ia = [{"nome": f"grupo{n + 1}", "fontes": " ".join(g)}
+                    for n, g in enumerate(mod.montar_grupos(ids_ia, duracoes))]
+          except Exception as e:
+              print(f"sem durações ({type(e).__name__}); grupos em ordem alfabética")
+              ia = grupos_de(ids_ia, 5)
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"matriz_caixa={json.dumps(caixa)}\n")
@@ -219,7 +238,9 @@ jobs:
         # 75 min: o job para de iniciar fontes novas e termina limpo antes do limite de 90 do GitHub
         run: python -m coletor coletar --limite-minutos 75 ${{ matrix.grupo.fontes }}
 
-  geocodificar:
+  # A geocodificação (1 consulta por segundo, dezenas de minutos) tem fluxo próprio (geocodificar.yml), disparado
+  # quando este termina: assim a busca do site é atualizada sem esperar por ela.
+  finalizar:
     needs: [caixa, estruturadas, ia]
     if: always()
     runs-on: ubuntu-latest
@@ -233,7 +254,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -e ".[navegador,listas]"
-      - run: python -m coletor geocodificar
       - name: Classificar (tags airbnb, praia, turístico, universitário; sem IA)
         run: python -m coletor classificar
       - name: Atualizar a busca do site
