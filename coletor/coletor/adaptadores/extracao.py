@@ -177,7 +177,9 @@ class Extrator:
         if "fixo" in spec:
             valor = spec["fixo"]
         elif "json" in spec:
-            valor = caminho_json(self.contexto, spec["json"])
+            # lista de caminhos = o primeiro que tiver valor (ex.: lance_minimo: {json: [offerDetail.currentMinBid, price]})
+            caminhos = spec["json"] if isinstance(spec["json"], list) else [spec["json"]]
+            valor = next((v for c in caminhos if (v := caminho_json(self.contexto, c)) not in (None, "")), None)
         elif "css" in spec:
             valor = self._css(spec["css"], spec.get("attr"), bool(spec.get("todos")))
         elif "rotulo" in spec:

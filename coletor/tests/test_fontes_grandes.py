@@ -276,3 +276,15 @@ def test_sodre_santoro_le_a_api_de_busca_sem_ia(cliente_para):
     assert a.matricula == "97.950" and a.ocupacao == "ocupado" and a.praca_atual == 1
     assert a.data_praca1.day == 30 and a.data_praca1.hour == 11
     assert b.praca_atual == 2 and b.valor_avaliacao == Decimal("503158.00") and b.ocupacao == "nao_informado"
+
+
+def test_superbid_sem_lance_atual_usa_o_preco_mostrado(cliente_para):
+    """Tomada de preço: offerDetail sem currentMinBid, só reservedPrice; o site mostra `price`."""
+    fonte = carregar()["superbid"]
+    oferta = {"id": 5044420, "endDate": "2027-03-31 17:00:00", "price": 6231740, "store": {"name": "SOLD"},
+              "seller": {"name": "Porto Seguro"},
+              "offerDetail": {"id": 5044420, "reservedPrice": 6231740, "referenceValue": 6231740, "cutValue": 3115870},
+              "auction": {"modalityDesc": "Tomada de preço"},
+              "product": {"shortDesc": "Conjunto Corporativo 1.187m², Centro/SP", "location": {"city": "São Paulo - SP"}}}
+    n = normalizar(list(JsonApi(fonte, cliente_para({SB: {"offers": [oferta]}})).coletar())[0], {})
+    assert n.lance_minimo == Decimal("6231740")

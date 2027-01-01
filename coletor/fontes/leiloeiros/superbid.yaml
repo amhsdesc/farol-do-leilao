@@ -36,6 +36,7 @@ campos:
   comitente: {json: "seller.name"}
   leiloeiro: {json: "store.name", regex: "^(?!SOLD$)(.+)$", padrao: "Superbid Exchange"}
   modalidade: {json: "auction.modalityDesc"}
-  lance_minimo: {json: "offerDetail.currentMinBid"}
+  # lotes de "tomada de preço"/licitação vêm sem currentMinBid: o site mostra então o valor de `price` (= preço de reserva)
+  lance_minimo: {json: ["offerDetail.currentMinBid", "price"]}
   data_praca1: {json: endDate}
   fotos: {json: "product.galleryJson[0].link"}
