@@ -4,6 +4,7 @@ id: superbid
 nome: Superbid Exchange
 site: https://www.superbid.net
 tipo: json_api
+detalhes_do_texto: true   # matrícula, áreas e avaliação escritas na descrição (sem IA)
 uf: [todas]
 intervalo_segundos: 1
 requisicao:

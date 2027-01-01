@@ -6,6 +6,7 @@ id: leiloes-judiciais
 nome: Leilões Judiciais (Grupo Lance)
 site: https://www.leiloesjudiciais.com.br
 tipo: json_api
+detalhes_do_texto: true   # matrícula, áreas e avaliação escritas na descrição (sem IA)
 uf: [todas]
 intervalo_segundos: 1
 max_segundos: 2400   # fonte grande: ~1 lote/s para gravar no banco; o padrão (1200 s) cortava a fila no meio

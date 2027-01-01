@@ -13,6 +13,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .localidade import cidade_uf_do_texto, extrair_local
+from .detalhes_texto import detalhes_do_texto
 from .modelos import Lote, LoteBruto
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -643,6 +644,9 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
     agora = agora or datetime.now(FUSO)
     textos = (bruto.titulo, bruto.descricao)
     extra = extrair_da_descricao(" ".join(filter(None, textos)))
+    do_texto = detalhes_do_texto(*textos) if padroes.get("detalhes_do_texto") else {}
+    # a leitura rigorosa vale mais; onde ela não afirma nada, fica o que já era lido antes
+    extra.update({k: v for k, v in do_texto.items() if k.startswith("area_")})
 
     def campo(nome: str) -> Any:
         v = getattr(bruto, nome)
@@ -688,6 +692,11 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
     )
     bairro_lote = nome_lugar(bairro_lote)
     cidade_lote, bairro_lote = cidade_e_bairro_do_df(cidade_lote, bairro_lote, uf_lote)
+    avaliacao = avaliacao_conferida(dinheiro(campo("valor_avaliacao")), *textos)
+    v_texto = do_texto.get("valor_avaliacao")
+    # avaliação lida do texto só vale se for compatível com o lance (de 0,3x a 20x)
+    if avaliacao is None and v_texto and (not lance or lance * Decimal("0.3") <= v_texto <= lance * 20):
+        avaliacao = v_texto
     a_priv = area(campo("area_privativa")) or extra.get("area_privativa")
     a_total = area(campo("area_total")) or extra.get("area_total")
     if a_priv and a_total and a_total < a_priv / 10:  # 0,64 m² de "total" para 108 m² privativos: leitura errada
@@ -712,9 +721,9 @@ def normalizar(bruto: LoteBruto, padroes: dict[str, Any] | None = None, agora: d
         area_terreno=area(campo("area_terreno")) or extra.get("area_terreno"),
         quartos=inteiro(campo("quartos")) or extra.get("quartos"),
         vagas=inteiro(campo("vagas")) or extra.get("vagas"),
-        matricula=limpar(campo("matricula")),
+        matricula=limpar(campo("matricula")) or do_texto.get("matricula"),
         cartorio=limpar(campo("cartorio")),
-        valor_avaliacao=avaliacao_conferida(dinheiro(campo("valor_avaliacao")), *textos),
+        valor_avaliacao=avaliacao,
         lance_minimo=lance,
         praca_atual=praca,
         data_praca1=d1,

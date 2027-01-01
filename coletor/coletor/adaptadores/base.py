@@ -35,6 +35,8 @@ class Adaptador:
         ufs = self.fonte.get("uf") or []
         if len(ufs) == 1 and str(ufs[0]).upper() in UFS:
             p.setdefault("uf", ufs[0])
+        if self.fonte.get("detalhes_do_texto"):  # matrícula, áreas e avaliação lidas do texto (ver detalhes_texto.py)
+            p["detalhes_do_texto"] = True
         if self.fonte.get("comitente"):  # fonte de um vendedor só (ex.: site de um banco)
             p.setdefault("comitente", self.fonte["comitente"])
         elif self.fonte.get("nome"):  # fonte de leiloeiro: o nome da fonte é o leiloeiro (filtro "Leiloeiro" do site)
