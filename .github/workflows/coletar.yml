@@ -180,6 +180,9 @@ jobs:
           python-version: "3.11"
       - run: pip install -e ".[listas]"
       - name: Coletar ${{ matrix.grupo.fontes }}
+        env:
+          # a Globo (loemi-goncalves-santana, ~1.150 lotes com detalhe) passa dos 20 min do padrão
+          FONTE_MAX_SEGUNDOS: "2100"
         run: python -m coletor coletar --limite-minutos 35 ${{ matrix.grupo.fontes }}
 
   # Fontes "automatico": primeiro tentam os presets sem IA (leilao_pro, suaplataforma); a IA só entra

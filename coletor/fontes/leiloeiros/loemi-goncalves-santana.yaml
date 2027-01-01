@@ -3,7 +3,8 @@
 # TJMT, PGFN/Comprei, Bomvalor...) a quem manda o cabeçalho X-Inertia com a versão do site, que o adaptador lê da própria página.
 # Depois dos lotes dos parceiros, a lista traz linhas em formato de tabela (venda direta da Caixa, que já coletamos direto
 # na fonte): essas não têm "id" e são ignoradas; a leitura para na primeira página sem lote novo.
-# Os servidores do GitHub tomam 403 deste site (bloqueio por IP, 11/12/2026); coletado por scripts/coletar-caixa.ps1.
+# Bloqueava os servidores do GitHub (11/12/2026); em 01/01/2027 voltou a responder. O GitHub coleta e, se ficar 12 h
+# sem coleta boa, scripts/coletar-caixa.ps1 coleta pela máquina local (`coleta: reserva`).
 id: loemi-goncalves-santana
 nome: Loemí Gonçalves Santana
 leiloeiro_individual: true
@@ -44,7 +45,7 @@ campos:
   vagas: {json: garage_spaces}
   processo: {json: process_number}
   fotos: {json: "images[*].name", modelo_cada: "https://d1etsb4iun2r36.cloudfront.net/auctions/lots/images/intern_{}"}
-coleta: local
+coleta: reserva
 # A lista nem sempre traz tudo: a página do lote (JSON do Inertia no atributo data-page) completa o que faltar
 # (sem IA; ver coletor/detalhe_pagina.py). Edital = PDF do leilão (auction.notices). Matrícula e áreas vêm do texto da descrição.
 # Ocupação não é lida: o texto só diz, em geral, que o interessado deve verificar a ocupação (não afirma nada).
