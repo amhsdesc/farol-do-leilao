@@ -31,6 +31,7 @@ campos:
   cidade: {css: ".card-property-address a", regex: "^(.*?)\\s*/"}
   uf: {css: ".card-property-address a", regex: "/\\s*([A-Z]{2})$"}
   endereco: {css: ".card-property-address span:last-child"}
+  bairro: {css: ".card-property-address span:first-of-type", regex: "/\\s*[A-Z]{2}\\s*-\\s*(.+)$"}
   ocupacao: {css: ".card-property-news"}
   lance_minimo: {css: ".card-property-price-value", regex: "(R\\$\\s*[\\d.,]+)"}
   data_praca1: {css: ".card-property-price-data"}
